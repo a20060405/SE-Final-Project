@@ -1,0 +1,14 @@
+# 環境變數及資料庫密碼
+.env
+db_config.py
+
+# Python 快取
+__pycache__/
+*.pyc
+
+# Python 虛擬環境
+.venv/
+venv/
+
+# macOS 系統檔案
+.DS_Store

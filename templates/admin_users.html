@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帳號審核管理</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #334155;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .back {
+            text-decoration: none;
+            color: #527da7;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 16px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        button {
+            border: none;
+            border-radius: 6px;
+            padding: 9px 14px;
+            color: white;
+            cursor: pointer;
+        }
+
+        .approve {
+            background: #15803d;
+        }
+
+        .reject {
+            background: #dc2626;
+        }
+
+        .pending {
+            color: #d97706;
+        }
+
+        .approved {
+            color: #15803d;
+        }
+
+        .rejected {
+            color: #dc2626;
+        }
+
+        input {
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            width: 150px;
+        }
+
+        form {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <div class="header">
+            <h1>帳號審核管理</h1>
+            <a class="back" href="/dashboard">
+                返回系統首頁
+            </a>
+        </div>
+
+        <div class="card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>帳號</th>
+                        <th>姓名</th>
+                        <th>電子信箱</th>
+                        <th>身分</th>
+                        <th>狀態</th>
+                        <th>審核操作</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.full_name }}</td>
+                        <td>{{ user.email }}</td>
+
+                        <td>
+                            {% if user.role == 'student' %}
+                                學生
+                            {% elif user.role == 'teacher' %}
+                                老師
+                            {% else %}
+                                管理員
+                            {% endif %}
+                        </td>
+
+                        <td class="{{ user.status }}">
+                            {% if user.status == 'pending' %}
+                                待審核
+                            {% elif user.status == 'approved' %}
+                                已通過
+                            {% else %}
+                                已退件
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if user.role != 'admin'
+                                  and user.status == 'pending' %}
+
+                            <form method="post"
+                                  action="/admin/users/{{ user.id }}/review">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token }}">
+
+                                <input type="text"
+                                       name="comment"
+                                       placeholder="審核意見"
+                                       maxlength="500">
+
+                                <button class="approve"
+                                        name="decision"
+                                        value="approved">
+                                    通過
+                                </button>
+
+                                <button class="reject"
+                                        name="decision"
+                                        value="rejected">
+                                    退件
+                                </button>
+
+                            </form>
+
+                            {% else %}
+                                {{ user.review_comment or "—" }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</body>
+</html>
