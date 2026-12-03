@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帳號註冊</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .container {
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 4px 20px #00000010;
+        }
+
+        h1 {
+            text-align: center;
+            color: #334155;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            margin: 14px 0 6px;
+            color: #334155;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 24px;
+            padding: 14px;
+            background: #527da7;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #40668d;
+        }
+
+        .message {
+            background: #eff6ff;
+            color: #334155;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .footer {
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>管院空間管理系統</h1>
+        <p class="subtitle">建立使用者帳號</p>
+
+        {% if message %}
+        <p class="message">{{ message }}</p>
+        {% endif %}
+
+        <form method="post" action="/register">
+
+            <label>姓名</label>
+            <input type="text" name="full_name"
+                   maxlength="100" required>
+
+            <label>帳號</label>
+            <input type="text" name="username"
+                   maxlength="50" required>
+
+            <label>電子信箱</label>
+            <input type="email" name="email"
+                   maxlength="255" required>
+
+            <label>密碼</label>
+            <input type="password" name="password"
+                   minlength="8" maxlength="128" required>
+
+            <label>確認密碼</label>
+            <input type="password" name="confirm_password"
+                   minlength="8" maxlength="128" required>
+
+            <label>使用者身分</label>
+            <select name="role" required>
+                <option value="student">學生</option>
+                <option value="teacher">老師</option>
+            </select>
+
+<button type="submit">註冊</button>
+        </form>
+
+        <p class="footer">
+    已有帳號？<a href="/">返回登入</a>
+</p>
+    </div>
+</body>
+</html>

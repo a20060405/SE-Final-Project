@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登入｜管院空間管理系統</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px;
+        }
+
+        .container {
+            background: white;
+            padding: 36px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 4px 20px #00000010;
+        }
+
+        h1 {
+            text-align: center;
+            color: #334155;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            margin: 16px 0 8px;
+            color: #334155;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 24px;
+            padding: 14px;
+            background: #527da7;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #40668d;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #e2e8f0;
+            margin: 28px 0 20px;
+        }
+
+        .footer {
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .register-button {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            border: 1px solid #527da7;
+            color: #527da7;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .register-button:hover {
+            background: #eff6ff;
+        }
+
+        .message {
+            background: #eff6ff;
+            color: #334155;
+            padding: 12px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <h1>管院空間管理系統</h1>
+        <p class="subtitle">歡迎登入</p>
+
+        {% if message %}
+        <p class="message">{{ message }}</p>
+        {% endif %}
+
+        <form method="post" action="/login">
+
+            <label>帳號</label>
+            <input type="text"
+                   name="username"
+                   placeholder="請輸入帳號"
+                   autocomplete="username"
+                   required>
+
+            <label>密碼</label>
+            <input type="password"
+                   name="password"
+                   placeholder="請輸入密碼"
+                   autocomplete="current-password"
+                   required>
+
+            <button type="submit">登入</button>
+
+        </form>
+
+        <hr class="divider">
+
+        <p class="footer">還沒有帳號？</p>
+
+        <a href="/register" class="register-button">
+            註冊帳號
+        </a>
+
+    </div>
+</body>
+</html>
