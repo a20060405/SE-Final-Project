@@ -78,11 +78,22 @@
         .space-meta {
             background: #f8fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-size: 13px;
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-size: 14px;
             color: #475569;
             margin-bottom: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+        }
+        .space-preview-img {
+            width: 240px;
+            max-width: 100%;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            display: block;
         }
         .week-grid {
             display: grid;
@@ -221,11 +232,17 @@
 
         {% if selected_space %}
         <div class="space-meta">
-            <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>
-            ｜位置：{{ selected_space.building }} {{ selected_space.floor }}
-            ｜容納人數：{{ selected_space.capacity }} 人
-            {% if selected_space.description %}｜說明：{{ selected_space.description }}{% endif %}
-            ｜週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}
+            <img src="/static/images/spaces/{{ selected_space.code }}.svg" alt="{{ selected_space.name }}" class="space-preview-img">
+            <div>
+                <div style="font-size: 16px; color: #1e293b; margin-bottom: 6px;">
+                    <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>
+                </div>
+                <div>位置：{{ selected_space.building }} {{ selected_space.floor }} ｜ 容納人數：{{ selected_space.capacity }} 人</div>
+                {% if selected_space.description %}
+                <div style="margin-top: 4px;">設備說明：{{ selected_space.description }}</div>
+                {% endif %}
+                <div style="margin-top: 4px; color: #527da7;"><strong>顯示週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}</strong></div>
+            </div>
         </div>
         {% endif %}
 
