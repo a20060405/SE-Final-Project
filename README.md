@@ -47,3 +47,22 @@ http://127.0.0.1:8000
 - feature/course：志願排課
 
 請勿將 .env 或資料庫密碼上傳 GitHub。
+
+## 模組二｜空間／物品預約借用模組
+
+### 資料庫建置
+
+請於 `se_final_project` 資料庫依序執行 `sql/00_core.sql` 與 `sql/02_booking.sql`（內含 `spaces`、`items`、`bookings`、`booking_items` 資料表與測試空間／物品資料）。
+
+### 模組功能與測試
+
+- 一般使用者：登入後由首頁點擊「進入預約借用」（`/bookings`），可切換教室與週次日曆、送出預約申請（支援複選物品與數量）及查詢個人借用紀錄與審核意見。
+- 管理員：由首頁點擊「預約管理（管理員）」（`/admin/bookings`），可依狀態、教室、日期篩選申請，執行核准／退件（含審核意見）、註記領用借出及確認歸還。
+- 自動化測試：執行 `PYTHONPATH=. .venv/bin/python tests/test_booking.py`。
+
+### 與其他模組整合約定
+
+- **與模組一（空間查詢）整合**：共用 `spaces` 資料表（`id`, `code`, `name`, `building`, `floor`, `capacity`, `space_type`, `is_active`）。模組一若擴充欄位（如 360 全景圖 URL 或平面圖座標），可直接 `ALTER TABLE spaces ADD COLUMN ...` 不影響模組二。
+- **與模組三（志願排課）整合**：
+  - 模組二於預約與核准時會檢查 `schedules` 資料表（`space_id`, `day_of_week`, `start_time`, `end_time`, `course_name`）是否存在排課衝突。
+  - 模組二提供 `GET /api/bookings/approved-slots?space_id=...&start_date=...&end_date=...` 供模組三查詢已核准／已借出時段進行排課衝突檢查。
