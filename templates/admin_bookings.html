@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>預約借用管理｜管院空間管理系統</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            background: #f1f5f9;
+            color: #334155;
+            margin: 0;
+            padding: 24px;
+        }
+        .container { max-width: 1280px; margin: auto; }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 { margin: 0; font-size: 24px; color: #1e293b; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 10px; }
+        .btn {
+            display: inline-block;
+            background: #527da7;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 13px;
+        }
+        .btn:hover { background: #3f668c; }
+        .btn-outline { background: #fff; color: #527da7; border: 1px solid #cbd5e1; }
+        .btn-outline:hover { background: #e2e8f0; }
+        .btn-approve { background: #16a34a; }
+        .btn-approve:hover { background: #15803d; }
+        .btn-reject { background: #dc2626; }
+        .btn-reject:hover { background: #b91c1c; }
+        .btn-borrow { background: #2563eb; }
+        .btn-borrow:hover { background: #1d4ed8; }
+        .btn-return { background: #475569; }
+        .btn-return:hover { background: #334155; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .stat-num { font-size: 26px; font-weight: bold; color: #1e293b; margin-top: 4px; }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+        select, input[type="date"], input[type="text"] {
+            padding: 7px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #334155;
+            background: #fff;
+        }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        th { background: #f8fafc; color: #475569; font-weight: bold; white-space: nowrap; }
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-approved { background: #dcfce7; color: #166534; }
+        .badge-rejected { background: #fee2e2; color: #991b1b; }
+        .badge-borrowed { background: #dbeafe; color: #1e40af; }
+        .badge-returned { background: #e2e8f0; color: #475569; }
+        .action-box { display: flex; flex-direction: column; gap: 6px; min-width: 190px; }
+        .action-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        @media (max-width: 600px) { body { padding: 12px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div>
+            <h1>管理員｜預約借用與領用歸還管理</h1>
+            <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
+                管理員：{{ user.full_name }}（{{ user.username }}）
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="/dashboard" class="btn btn-outline">返回系統首頁</a>
+            <a href="/bookings" class="btn btn-outline">切換至預約日曆</a>
+        </div>
+    </div>
+
+    {% if msg %}
+    <div class="alert alert-success">{{ msg }}</div>
+    {% endif %}
+    {% if err %}
+    <div class="alert alert-error">{{ err }}</div>
+    {% endif %}
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div style="font-size: 13px; color: #64748b;">待審核申請</div>
+            <div class="stat-num" style="color: #d97706;">{{ stats.pending_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div style="font-size: 13px; color: #64748b;">已核准（待領用）</div>
+            <div class="stat-num" style="color: #16a34a;">{{ stats.approved_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div style="font-size: 13px; color: #64748b;">已借出（待歸還）</div>
+            <div class="stat-num" style="color: #2563eb;">{{ stats.borrowed_count }}</div>
+        </div>
+    </div>
+
+    <!-- 篩選條件 -->
+    <div class="card">
+        <form method="get" action="/admin/bookings" class="filter-bar">
+            <div class="filter-group">
+                <label for="status">狀態</label>
+                <select name="status" id="status">
+                    <option value="">全部狀態</option>
+                    {% for key, label in status_labels.items() %}
+                    <option value="{{ key }}" {% if filter_status == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="space_id">教室／空間</label>
+                <select name="space_id" id="space_id">
+                    <option value="">全部空間</option>
+                    {% for s in spaces %}
+                    <option value="{{ s.id }}" {% if filter_space_id == s.id|string %}selected{% endif %}>
+                        {{ s.code }} - {{ s.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="filter_date">借用日期</label>
+                <input type="date" name="filter_date" id="filter_date" value="{{ filter_date }}">
+            </div>
+            <button type="submit" class="btn">套用篩選</button>
+            <a href="/admin/bookings" class="btn btn-outline">清除篩選</a>
+        </form>
+    </div>
+
+    <!-- 預約紀錄與操作表格 -->
+    <div class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>編號</th>
+                        <th>申請人</th>
+                        <th>空間／教室</th>
+                        <th>日期與時段</th>
+                        <th>借用用途與物品</th>
+                        <th>狀態</th>
+                        <th>審核意見</th>
+                        <th>管理操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if bookings %}
+                        {% for b in bookings %}
+                        <tr>
+                            <td>#{{ b.id }}</td>
+                            <td>
+                                <strong>{{ b.applicant_name }}</strong><br>
+                                <span style="color: #64748b;">{{ b.applicant_username }}</span>
+                            </td>
+                            <td>{{ b.space_code }}<br>{{ b.space_name }}</td>
+                            <td>
+                                {{ b.booking_date.isoformat() }}<br>
+                                {{ b.start_time.strftime('%H:%M') }} - {{ b.end_time.strftime('%H:%M') }}
+                            </td>
+                            <td>
+                                <div>{{ b.purpose }}</div>
+                                {% if b.items %}
+                                <div style="color: #475569; margin-top: 4px;">
+                                    物品：{% for it in b.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-{{ b.status }}">{{ b.status_label }}</span></td>
+                            <td>{{ b.review_comment or '—' }}</td>
+                            <td>
+                                {% if b.status == 'pending' %}
+                                <form method="post" action="/admin/bookings/{{ b.id }}/review" class="action-box">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="text" name="review_comment" placeholder="輸入審核意見（選填）">
+                                    <div class="action-row">
+                                        <button type="submit" name="decision" value="approved" class="btn btn-approve">核准</button>
+                                        <button type="submit" name="decision" value="rejected" class="btn btn-reject">退件</button>
+                                    </div>
+                                </form>
+                                {% elif b.status == 'approved' %}
+                                <form method="post" action="/admin/bookings/{{ b.id }}/borrow">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-borrow">註記領用借出</button>
+                                </form>
+                                {% elif b.status == 'borrowed' %}
+                                <form method="post" action="/admin/bookings/{{ b.id }}/return">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-return">確認歸還</button>
+                                </form>
+                                {% else %}
+                                <span style="color: #94a3b8;">已完成流程</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" style="text-align: center; color: #94a3b8;">查無符合條件的預約紀錄</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

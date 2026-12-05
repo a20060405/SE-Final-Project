@@ -495,3 +495,256 @@ async def create_booking(request: Request):
         url=f"/bookings?space_id={space_id}&week={week_monday}&msg={quote(f'預約申請 #{booking_id} 已送出，請等待管理員審核。')}",
         status_code=303,
     )
+
+
+@router.get("/admin/bookings", response_class=HTMLResponse)
+def admin_bookings_page(
+    request: Request,
+    status: Optional[str] = Query(default=""),
+    space_id: Optional[str] = Query(default=""),
+    filter_date: Optional[str] = Query(default=""),
+    msg: Optional[str] = Query(default=None),
+    err: Optional[str] = Query(default=None),
+):
+    user = get_authenticated_user(request)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="僅管理員可存取預約管理頁面。")
+
+    csrf_token = get_or_create_csrf_token(request)
+
+    where_clauses = []
+    params = []
+    if status and status in STATUS_LABELS:
+        where_clauses.append("b.status = %s")
+        params.append(status)
+    if space_id and space_id.isdigit():
+        where_clauses.append("b.space_id = %s")
+        params.append(int(space_id))
+    if filter_date:
+        try:
+            parsed_date = date.fromisoformat(filter_date)
+            where_clauses.append("b.booking_date = %s")
+            params.append(parsed_date)
+        except ValueError:
+            filter_date = ""
+
+    where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id, code, name FROM spaces WHERE is_active = TRUE ORDER BY code")
+            spaces = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT
+                    COUNT(*) FILTER (WHERE status = 'pending') AS pending_count,
+                    COUNT(*) FILTER (WHERE status = 'approved') AS approved_count,
+                    COUNT(*) FILTER (WHERE status = 'borrowed') AS borrowed_count
+                FROM bookings
+                """
+            )
+            stats = cur.fetchone()
+
+            cur.execute(
+                f"""
+                SELECT b.*, s.code AS space_code, s.name AS space_name,
+                       u.full_name AS applicant_name, u.username AS applicant_username, u.role AS applicant_role
+                FROM bookings b
+                JOIN spaces s ON s.id = b.space_id
+                JOIN users u ON u.id = b.user_id
+                {where_sql}
+                ORDER BY
+                    CASE b.status
+                        WHEN 'pending' THEN 1
+                        WHEN 'approved' THEN 2
+                        WHEN 'borrowed' THEN 3
+                        ELSE 4
+                    END,
+                    b.booking_date DESC,
+                    b.start_time DESC
+                LIMIT 200
+                """,
+                params,
+            )
+            bookings = cur.fetchall()
+            b_items_map = fetch_booking_items_map(cur, [b["id"] for b in bookings])
+            for b in bookings:
+                b["items"] = b_items_map.get(b["id"], [])
+                b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
+
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_bookings.html",
+        context={
+            "user": user,
+            "csrf_token": csrf_token,
+            "spaces": spaces,
+            "bookings": bookings,
+            "stats": stats,
+            "status_labels": STATUS_LABELS,
+            "filter_status": status or "",
+            "filter_space_id": space_id or "",
+            "filter_date": filter_date or "",
+            "msg": msg or "",
+            "err": err or "",
+        },
+    )
+
+
+@router.post("/admin/bookings/{booking_id}/review")
+def admin_review_booking(
+    request: Request,
+    booking_id: int,
+    decision: str = Form(...),
+    review_comment: str = Form(default=""),
+    csrf_token: str = Form(...),
+):
+    admin_user = require_admin(request)
+    verify_csrf_token(request, csrf_token)
+
+    if decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="無效的審核結果。")
+
+    comment = review_comment.strip()
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT * FROM bookings WHERE id = %s FOR UPDATE", (booking_id,))
+            booking = cur.fetchone()
+            if not booking:
+                return RedirectResponse(url=f"/admin/bookings?err={quote('找不到該筆預約紀錄。')}", status_code=303)
+
+            if decision not in VALID_TRANSITIONS.get(booking["status"], set()):
+                return RedirectResponse(
+                    url=f"/admin/bookings?err={quote('此預約目前狀態不可進行審核。')}",
+                    status_code=303,
+                )
+
+            if decision == "approved":
+                lock_key = booking["space_id"] * 100000 + int(booking["booking_date"].strftime("%y%m%d"))
+                cur.execute("SELECT pg_advisory_xact_lock(%s)", (lock_key,))
+
+                cur.execute(
+                    """
+                    SELECT bi.item_id, bi.quantity
+                    FROM booking_items bi
+                    WHERE bi.booking_id = %s
+                    """,
+                    (booking_id,),
+                )
+                req_items = [(r["item_id"], r["quantity"]) for r in cur.fetchall()]
+
+                err_msg = (
+                    check_space_conflict(
+                        cur, booking["space_id"], booking["booking_date"],
+                        booking["start_time"], booking["end_time"], exclude_booking_id=booking_id
+                    )
+                    or check_schedule_conflict(
+                        cur, booking["space_id"], booking["booking_date"],
+                        booking["start_time"], booking["end_time"]
+                    )
+                    or check_items_availability(
+                        cur, req_items, booking["booking_date"],
+                        booking["start_time"], booking["end_time"], exclude_booking_id=booking_id
+                    )
+                )
+                if err_msg:
+                    return RedirectResponse(url=f"/admin/bookings?err={quote(err_msg)}", status_code=303)
+
+            cur.execute(
+                """
+                UPDATE bookings
+                SET status = %s,
+                    review_comment = %s,
+                    reviewed_by = %s,
+                    reviewed_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (decision, comment, admin_user["id"], booking_id),
+            )
+
+    action_text = "已核准" if decision == "approved" else "已退件"
+    return RedirectResponse(
+        url=f"/admin/bookings?msg={quote(f'預約 #{booking_id} {action_text}。')}",
+        status_code=303,
+    )
+
+
+@router.post("/admin/bookings/{booking_id}/borrow")
+def admin_borrow_booking(
+    request: Request,
+    booking_id: int,
+    csrf_token: str = Form(...),
+):
+    admin_user = require_admin(request)
+    verify_csrf_token(request, csrf_token)
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id, status FROM bookings WHERE id = %s FOR UPDATE", (booking_id,))
+            booking = cur.fetchone()
+            if not booking:
+                return RedirectResponse(url=f"/admin/bookings?err={quote('找不到該筆預約紀錄。')}", status_code=303)
+            if "borrowed" not in VALID_TRANSITIONS.get(booking["status"], set()):
+                return RedirectResponse(
+                    url=f"/admin/bookings?err={quote('僅「審核通過」的預約可註記領用借出。')}",
+                    status_code=303,
+                )
+            cur.execute(
+                """
+                UPDATE bookings
+                SET status = 'borrowed',
+                    borrowed_by = %s,
+                    borrowed_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (admin_user["id"], booking_id),
+            )
+
+    return RedirectResponse(
+        url=f"/admin/bookings?msg={quote(f'預約 #{booking_id} 已註記領用借出。')}",
+        status_code=303,
+    )
+
+
+@router.post("/admin/bookings/{booking_id}/return")
+def admin_return_booking(
+    request: Request,
+    booking_id: int,
+    csrf_token: str = Form(...),
+):
+    admin_user = require_admin(request)
+    verify_csrf_token(request, csrf_token)
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT id, status FROM bookings WHERE id = %s FOR UPDATE", (booking_id,))
+            booking = cur.fetchone()
+            if not booking:
+                return RedirectResponse(url=f"/admin/bookings?err={quote('找不到該筆預約紀錄。')}", status_code=303)
+            if "returned" not in VALID_TRANSITIONS.get(booking["status"], set()):
+                return RedirectResponse(
+                    url=f"/admin/bookings?err={quote('僅「已借出」的預約可確認歸還。')}",
+                    status_code=303,
+                )
+            cur.execute(
+                """
+                UPDATE bookings
+                SET status = 'returned',
+                    returned_by = %s,
+                    returned_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (admin_user["id"], booking_id),
+            )
+
+    return RedirectResponse(
+        url=f"/admin/bookings?msg={quote(f'預約 #{booking_id} 已確認歸還。')}",
+        status_code=303,
+    )
