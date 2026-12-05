@@ -15,6 +15,7 @@ from markupsafe import escape
 
 from database import get_db_connection
 from auth import hash_password, verify_password
+from booking import router as booking_router
 
 load_dotenv()
 
@@ -493,3 +494,6 @@ def review_user(
         url="/admin/users",
         status_code=303
     )
+
+
+app.include_router(booking_router)
