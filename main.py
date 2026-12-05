@@ -346,6 +346,10 @@ def dashboard(request: Request):
             <div class="card">
                 <h2>模組二｜空間／物品預約借用</h2>
                 <p>預約教室、借用物品及查詢紀錄。</p>
+                <a href="/bookings">
+                    <button>進入預約借用</button>
+                </a>
+                {'''<a href="/admin/bookings" style="margin-left: 8px;"><button>預約管理（管理員）</button></a>''' if user["role"] == "admin" else ""}
             </div>
 
             <div class="card">

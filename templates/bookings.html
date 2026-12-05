@@ -245,9 +245,9 @@
                         </div>
                         <div>借用人：{{ ev.applicant_name }}</div>
                         <div style="color: #64748b;">用途：{{ ev.purpose }}</div>
-                        {% if ev.items %}
+                        {% if ev.booked_items %}
                         <div style="color: #475569; margin-top: 3px;">
-                            物品：{% for it in ev.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                            物品：{% for it in ev.booked_items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
                         </div>
                         {% endif %}
                     </div>
@@ -343,8 +343,8 @@
                             <td>{{ b.booking_date.isoformat() }}<br>{{ b.start_time.strftime('%H:%M') }} - {{ b.end_time.strftime('%H:%M') }}</td>
                             <td>{{ b.purpose }}</td>
                             <td>
-                                {% if b.items %}
-                                    {% for it in b.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                                {% if b.booked_items %}
+                                    {% for it in b.booked_items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
                                 {% else %}
                                     無
                                 {% endif %}

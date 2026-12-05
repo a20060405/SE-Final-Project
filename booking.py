@@ -268,7 +268,7 @@ def bookings_page(
                 week_bookings = cur.fetchall()
                 b_items_map = fetch_booking_items_map(cur, [b["id"] for b in week_bookings])
                 for b in week_bookings:
-                    b["items"] = b_items_map.get(b["id"], [])
+                    b["booked_items"] = b_items_map.get(b["id"], [])
                     b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
                     calendar_events[b["booking_date"].isoformat()].append(b)
 
@@ -286,7 +286,7 @@ def bookings_page(
             my_bookings = cur.fetchall()
             my_items_map = fetch_booking_items_map(cur, [b["id"] for b in my_bookings])
             for b in my_bookings:
-                b["items"] = my_items_map.get(b["id"], [])
+                b["booked_items"] = my_items_map.get(b["id"], [])
                 b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
 
     weekday_names = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
@@ -572,7 +572,7 @@ def admin_bookings_page(
             bookings = cur.fetchall()
             b_items_map = fetch_booking_items_map(cur, [b["id"] for b in bookings])
             for b in bookings:
-                b["items"] = b_items_map.get(b["id"], [])
+                b["booked_items"] = b_items_map.get(b["id"], [])
                 b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
 
     return templates.TemplateResponse(

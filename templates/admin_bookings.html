@@ -207,9 +207,9 @@
                             </td>
                             <td>
                                 <div>{{ b.purpose }}</div>
-                                {% if b.items %}
+                                {% if b.booked_items %}
                                 <div style="color: #475569; margin-top: 4px;">
-                                    物品：{% for it in b.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                                    物品：{% for it in b.booked_items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
                                 </div>
                                 {% endif %}
                             </td>
