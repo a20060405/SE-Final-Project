@@ -2,6 +2,7 @@ import secrets
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -316,4 +317,181 @@ def bookings_page(
             "msg": msg or "",
             "err": err or "",
         },
+    )
+
+
+def check_space_conflict(
+    cur,
+    space_id: int,
+    booking_date: date,
+    start_t: time,
+    end_t: time,
+    exclude_booking_id: Optional[int] = None,
+) -> Optional[str]:
+    query = """
+        SELECT id, start_time, end_time
+        FROM bookings
+        WHERE space_id = %s
+          AND booking_date = %s
+          AND status IN ('approved', 'borrowed')
+          AND start_time < %s
+          AND end_time > %s
+    """
+    params = [space_id, booking_date, end_t, start_t]
+    if exclude_booking_id is not None:
+        query += " AND id != %s"
+        params.append(exclude_booking_id)
+    query += " LIMIT 1"
+
+    cur.execute(query, params)
+    conflict = cur.fetchone()
+    if conflict:
+        return (
+            f"該教室在 {booking_date.isoformat()} "
+            f"{conflict['start_time'].strftime('%H:%M')}-{conflict['end_time'].strftime('%H:%M')} "
+            f"已有核准或借出中的預約（#{conflict['id']}）。"
+        )
+    return None
+
+
+def check_items_availability(
+    cur,
+    requested_items: List[tuple],
+    booking_date: date,
+    start_t: time,
+    end_t: time,
+    exclude_booking_id: Optional[int] = None,
+) -> Optional[str]:
+    """檢查每項物品在該日期與時段內的可用數量是否足夠。"""
+    for item_id, qty in requested_items:
+        cur.execute(
+            """
+            SELECT id, name, total_quantity, is_active
+            FROM items
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (item_id,),
+        )
+        item = cur.fetchone()
+        if not item or not item["is_active"]:
+            return "所選物品不存在或已停用。"
+        if qty <= 0:
+            return f"物品「{item['name']}」的借用數量必須大於 0。"
+
+        query = """
+            SELECT COALESCE(SUM(bi.quantity), 0) AS used_qty
+            FROM booking_items bi
+            JOIN bookings b ON b.id = bi.booking_id
+            WHERE bi.item_id = %s
+              AND b.booking_date = %s
+              AND b.status IN ('approved', 'borrowed')
+              AND b.start_time < %s
+              AND b.end_time > %s
+        """
+        params = [item_id, booking_date, end_t, start_t]
+        if exclude_booking_id is not None:
+            query += " AND b.id != %s"
+            params.append(exclude_booking_id)
+
+        cur.execute(query, params)
+        used_qty = cur.fetchone()["used_qty"]
+        available = item["total_quantity"] - used_qty
+        if qty > available:
+            return f"物品「{item['name']}」該時段僅剩 {max(available, 0)} 件可借用，無法借用 {qty} 件。"
+    return None
+
+
+@router.post("/bookings/create")
+async def create_booking(request: Request):
+    user = require_user(request)
+    form = await request.form()
+
+    verify_csrf_token(request, str(form.get("csrf_token", "")))
+
+    try:
+        space_id = int(form.get("space_id", 0))
+        b_date = date.fromisoformat(str(form.get("booking_date", "")))
+        start_t = time.fromisoformat(str(form.get("start_time", "")))
+        end_t = time.fromisoformat(str(form.get("end_time", "")))
+    except ValueError:
+        return RedirectResponse(
+            url=f"/bookings?err={quote('日期或時間格式不正確。')}",
+            status_code=303,
+        )
+
+    purpose = str(form.get("purpose", "")).strip()
+    if not purpose or len(purpose) > 200:
+        return RedirectResponse(
+            url=f"/bookings?space_id={space_id}&err={quote('請填寫借用用途（1 至 200 字）。')}",
+            status_code=303,
+        )
+
+    if start_t >= end_t:
+        return RedirectResponse(
+            url=f"/bookings?space_id={space_id}&err={quote('開始時間必須早於結束時間。')}",
+            status_code=303,
+        )
+
+    raw_item_ids = form.getlist("item_ids")
+    requested_items = []
+    for raw_id in raw_item_ids:
+        try:
+            iid = int(raw_id)
+            qty = int(form.get(f"qty_{iid}", 1))
+            requested_items.append((iid, qty))
+        except ValueError:
+            return RedirectResponse(
+                url=f"/bookings?space_id={space_id}&err={quote('物品數量格式不正確。')}",
+                status_code=303,
+            )
+
+    week_monday = (b_date - timedelta(days=b_date.weekday())).isoformat()
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            # 交易層級鎖定，避免多人同時送出造成競態條件
+            lock_key = space_id * 100000 + int(b_date.strftime("%y%m%d"))
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (lock_key,))
+
+            cur.execute("SELECT id FROM spaces WHERE id = %s AND is_active = TRUE", (space_id,))
+            if not cur.fetchone():
+                return RedirectResponse(
+                    url=f"/bookings?err={quote('所選空間不存在或已停用。')}",
+                    status_code=303,
+                )
+
+            err_msg = (
+                check_space_conflict(cur, space_id, b_date, start_t, end_t)
+                or check_schedule_conflict(cur, space_id, b_date, start_t, end_t)
+                or check_items_availability(cur, requested_items, b_date, start_t, end_t)
+            )
+            if err_msg:
+                return RedirectResponse(
+                    url=f"/bookings?space_id={space_id}&week={week_monday}&err={quote(err_msg)}",
+                    status_code=303,
+                )
+
+            cur.execute(
+                """
+                INSERT INTO bookings (user_id, space_id, booking_date, start_time, end_time, purpose, status)
+                VALUES (%s, %s, %s, %s, %s, %s, 'pending')
+                RETURNING id
+                """,
+                (user["id"], space_id, b_date, start_t, end_t, purpose),
+            )
+            booking_id = cur.fetchone()["id"]
+
+            for iid, qty in requested_items:
+                cur.execute(
+                    """
+                    INSERT INTO booking_items (booking_id, item_id, quantity)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (booking_id, iid, qty),
+                )
+
+    return RedirectResponse(
+        url=f"/bookings?space_id={space_id}&week={week_monday}&msg={quote(f'預約申請 #{booking_id} 已送出，請等待管理員審核。')}",
+        status_code=303,
     )
