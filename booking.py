@@ -184,3 +184,136 @@ def api_approved_slots(
             for r in rows
         ]
     )
+
+
+def fetch_booking_items_map(cur, booking_ids: List[int]) -> dict:
+    if not booking_ids:
+        return {}
+    cur.execute(
+        """
+        SELECT bi.booking_id, i.id AS item_id, i.name, bi.quantity
+        FROM booking_items bi
+        JOIN items i ON i.id = bi.item_id
+        WHERE bi.booking_id = ANY(%s)
+        ORDER BY i.id
+        """,
+        (booking_ids,),
+    )
+    items_map = {}
+    for row in cur.fetchall():
+        items_map.setdefault(row["booking_id"], []).append(row)
+    return items_map
+
+
+@router.get("/bookings", response_class=HTMLResponse)
+def bookings_page(
+    request: Request,
+    space_id: Optional[int] = Query(default=None),
+    week: Optional[str] = Query(default=None),
+    msg: Optional[str] = Query(default=None),
+    err: Optional[str] = Query(default=None),
+):
+    user = get_authenticated_user(request)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    csrf_token = get_or_create_csrf_token(request)
+    week_info = get_week_bounds(week)
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT id, code, name, building, floor, capacity, space_type, description
+                FROM spaces
+                WHERE is_active = TRUE
+                ORDER BY code
+                """
+            )
+            spaces = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT id, name, category, total_quantity, description
+                FROM items
+                WHERE is_active = TRUE
+                ORDER BY id
+                """
+            )
+            items = cur.fetchall()
+
+            selected_space = None
+            if spaces:
+                if space_id is not None:
+                    selected_space = next((s for s in spaces if s["id"] == space_id), None)
+                if selected_space is None:
+                    selected_space = spaces[0]
+
+            calendar_events = {d.isoformat(): [] for d in week_info["days"]}
+            if selected_space:
+                cur.execute(
+                    """
+                    SELECT b.id, b.booking_date, b.start_time, b.end_time, b.status, b.purpose,
+                           u.full_name AS applicant_name
+                    FROM bookings b
+                    JOIN users u ON u.id = b.user_id
+                    WHERE b.space_id = %s
+                      AND b.booking_date BETWEEN %s AND %s
+                      AND b.status IN ('pending', 'approved', 'borrowed')
+                    ORDER BY b.booking_date, b.start_time
+                    """,
+                    (selected_space["id"], week_info["monday"], week_info["sunday"]),
+                )
+                week_bookings = cur.fetchall()
+                b_items_map = fetch_booking_items_map(cur, [b["id"] for b in week_bookings])
+                for b in week_bookings:
+                    b["items"] = b_items_map.get(b["id"], [])
+                    b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
+                    calendar_events[b["booking_date"].isoformat()].append(b)
+
+            cur.execute(
+                """
+                SELECT b.*, s.code AS space_code, s.name AS space_name
+                FROM bookings b
+                JOIN spaces s ON s.id = b.space_id
+                WHERE b.user_id = %s
+                ORDER BY b.created_at DESC
+                LIMIT 50
+                """,
+                (user["id"],),
+            )
+            my_bookings = cur.fetchall()
+            my_items_map = fetch_booking_items_map(cur, [b["id"] for b in my_bookings])
+            for b in my_bookings:
+                b["items"] = my_items_map.get(b["id"], [])
+                b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
+
+    weekday_names = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+    calendar_days = [
+        {
+            "date": d.isoformat(),
+            "display": d.strftime("%m/%d"),
+            "weekday": weekday_names[idx],
+            "is_today": d == date.today(),
+            "events": calendar_events.get(d.isoformat(), []),
+        }
+        for idx, d in enumerate(week_info["days"])
+    ]
+
+    return templates.TemplateResponse(
+        request=request,
+        name="bookings.html",
+        context={
+            "user": user,
+            "csrf_token": csrf_token,
+            "spaces": spaces,
+            "selected_space": selected_space,
+            "items": items,
+            "week_info": week_info,
+            "calendar_days": calendar_days,
+            "my_bookings": my_bookings,
+            "today_iso": date.today().isoformat(),
+            "msg": msg or "",
+            "err": err or "",
+        },
+    )

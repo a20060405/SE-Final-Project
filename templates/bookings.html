@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>空間／物品預約借用｜管院空間管理系統</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, "Microsoft JhengHei", sans-serif;
+            background: #f1f5f9;
+            color: #334155;
+            margin: 0;
+            padding: 24px;
+        }
+        .container { max-width: 1200px; margin: auto; }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 { margin: 0; font-size: 24px; color: #1e293b; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .btn {
+            display: inline-block;
+            background: #527da7;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .btn:hover { background: #3f668c; }
+        .btn-outline {
+            background: #fff;
+            color: #527da7;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-outline:hover { background: #e2e8f0; }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .card h2 { margin-top: 0; font-size: 18px; color: #1e293b; }
+        .alert {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .space-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        select, input[type="date"], input[type="time"], input[type="text"], input[type="number"], textarea {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #334155;
+            background: #fff;
+        }
+        .space-meta {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: #475569;
+            margin-bottom: 16px;
+        }
+        .week-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+        }
+        .day-col {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px;
+            min-height: 180px;
+        }
+        .day-col.today {
+            border-color: #527da7;
+            background: #eff6ff;
+        }
+        .day-header {
+            font-weight: bold;
+            font-size: 13px;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+        }
+        .event-box {
+            background: #fff;
+            border-left: 4px solid #527da7;
+            border-radius: 6px;
+            padding: 8px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .event-box.status-pending { border-left-color: #d97706; }
+        .event-box.status-approved { border-left-color: #16a34a; }
+        .event-box.status-borrowed { border-left-color: #2563eb; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-approved { background: #dcfce7; color: #166534; }
+        .badge-rejected { background: #fee2e2; color: #991b1b; }
+        .badge-borrowed { background: #dbeafe; color: #1e40af; }
+        .badge-returned { background: #e2e8f0; color: #475569; }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 13px; font-weight: bold; color: #475569; }
+        .items-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .item-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+            font-size: 13px;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; color: #475569; font-weight: bold; }
+        .table-wrap { overflow-x: auto; }
+        @media (max-width: 960px) {
+            .week-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            .week-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div>
+            <h1>空間／物品預約借用</h1>
+            <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
+                使用者：{{ user.full_name }}（{{ user.username }}）
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="/dashboard" class="btn btn-outline">返回系統首頁</a>
+            <a href="#my-bookings" class="btn btn-outline">我的借用紀錄</a>
+            {% if user.role == 'admin' %}
+            <a href="/admin/bookings" class="btn">管理員預約管理</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if msg %}
+    <div class="alert alert-success">{{ msg }}</div>
+    {% endif %}
+    {% if err %}
+    <div class="alert alert-error">{{ err }}</div>
+    {% endif %}
+
+    <!-- 教室選擇與每週借用日曆 -->
+    <div class="card">
+        <div class="toolbar">
+            <form method="get" action="/bookings" class="space-selector">
+                <label for="space_id"><strong>選擇空間／教室：</strong></label>
+                <select name="space_id" id="space_id" onchange="this.form.submit()">
+                    {% for s in spaces %}
+                    <option value="{{ s.id }}" {% if selected_space and s.id == selected_space.id %}selected{% endif %}>
+                        {{ s.code }} - {{ s.name }}（{{ s.capacity }}人）
+                    </option>
+                    {% endfor %}
+                </select>
+                <input type="hidden" name="week" value="{{ week_info.monday.isoformat() }}">
+            </form>
+
+            <div class="nav-links">
+                {% if selected_space %}
+                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.prev_week }}">← 上一週</a>
+                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.this_week }}">本週</a>
+                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.next_week }}">下一週 →</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if selected_space %}
+        <div class="space-meta">
+            <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>
+            ｜位置：{{ selected_space.building }} {{ selected_space.floor }}
+            ｜容納人數：{{ selected_space.capacity }} 人
+            {% if selected_space.description %}｜說明：{{ selected_space.description }}{% endif %}
+            ｜週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}
+        </div>
+        {% endif %}
+
+        <div class="week-grid">
+            {% for day in calendar_days %}
+            <div class="day-col {% if day.is_today %}today{% endif %}">
+                <div class="day-header">
+                    <span>{{ day.weekday }}</span>
+                    <span>{{ day.display }}</span>
+                </div>
+                {% if day.events %}
+                    {% for ev in day.events %}
+                    <div class="event-box status-{{ ev.status }}">
+                        <div><strong>{{ ev.start_time.strftime('%H:%M') }} - {{ ev.end_time.strftime('%H:%M') }}</strong></div>
+                        <div style="margin: 4px 0;">
+                            <span class="badge badge-{{ ev.status }}">{{ ev.status_label }}</span>
+                        </div>
+                        <div>借用人：{{ ev.applicant_name }}</div>
+                        <div style="color: #64748b;">用途：{{ ev.purpose }}</div>
+                        {% if ev.items %}
+                        <div style="color: #475569; margin-top: 3px;">
+                            物品：{% for it in ev.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="font-size: 12px; color: #94a3b8; text-align: center; padding-top: 24px;">
+                        尚無預約
+                    </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 新增預約申請 -->
+    <div class="card">
+        <h2>新增預約申請</h2>
+        <form method="post" action="/bookings/create">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="form_space_id">空間／教室</label>
+                    <select name="space_id" id="form_space_id" required>
+                        {% for s in spaces %}
+                        <option value="{{ s.id }}" {% if selected_space and s.id == selected_space.id %}selected{% endif %}>
+                            {{ s.code }} - {{ s.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="booking_date">借用日期</label>
+                    <input type="date" name="booking_date" id="booking_date" value="{{ today_iso }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="start_time">開始時間</label>
+                    <input type="time" name="start_time" id="start_time" value="09:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="end_time">結束時間</label>
+                    <input type="time" name="end_time" id="end_time" value="11:00" required>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+                <label for="purpose">借用用途</label>
+                <input type="text" name="purpose" id="purpose" maxlength="200" placeholder="例如：軟體工程專題討論、社團活動..." required>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+                <label>同時借用物品（可複選，並指定數量）</label>
+                <div class="items-list">
+                    {% for item in items %}
+                    <div class="item-option">
+                        <label style="display:flex; align-items:center; gap:6px; font-weight:normal; cursor:pointer;">
+                            <input type="checkbox" name="item_ids" value="{{ item.id }}">
+                            <span>{{ item.name }}（總數 {{ item.total_quantity }}）</span>
+                        </label>
+                        <input type="number" name="qty_{{ item.id }}" value="1" min="1" max="{{ item.total_quantity }}" style="width: 64px;">
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div style="margin-top: 18px;">
+                <button type="submit" class="btn">送出預約申請</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 我的借用紀錄 -->
+    <div class="card" id="my-bookings">
+        <h2>我的借用紀錄</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>編號</th>
+                        <th>空間／教室</th>
+                        <th>日期與時段</th>
+                        <th>借用用途</th>
+                        <th>借用物品</th>
+                        <th>狀態</th>
+                        <th>管理員審核意見</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if my_bookings %}
+                        {% for b in my_bookings %}
+                        <tr>
+                            <td>#{{ b.id }}</td>
+                            <td>{{ b.space_code }} {{ b.space_name }}</td>
+                            <td>{{ b.booking_date.isoformat() }}<br>{{ b.start_time.strftime('%H:%M') }} - {{ b.end_time.strftime('%H:%M') }}</td>
+                            <td>{{ b.purpose }}</td>
+                            <td>
+                                {% if b.items %}
+                                    {% for it in b.items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}
+                                {% else %}
+                                    無
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-{{ b.status }}">{{ b.status_label }}</span></td>
+                            <td>{{ b.review_comment or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: #94a3b8;">目前尚無預約紀錄</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>
