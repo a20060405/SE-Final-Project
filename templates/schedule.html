@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>模組三｜課程排課系統</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f1f5f9; padding: 30px; color: #334155; }
+        .container { max-width: 1200px; margin: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        .card { background: white; padding: 22px; margin-top: 20px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+        button { background: #527da7; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        button.danger { background: #dc2626; }
+        button.success { background: #16a34a; }
+        button.warning { background: #d97706; }
+        .grid-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+        .grid-table th, .grid-table td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+        .grid-table th { background: #e2e8f0; }
+        input, select { padding: 6px; margin: 2px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 13px; }
+        .alert { background: #fef08a; padding: 12px; border-radius: 8px; margin-top: 15px; color: #854d0e; font-weight: bold; }
+        .conflict-box { background: #fee2e2; border: 1px solid #ef4444; color: #991b1b; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .calendar-table th { text-align: center; width: 18%; }
+        .calendar-table td { height: 52px; vertical-align: top; background: #ffffff; transition: background 0.2s; }
+        .calendar-table td.period-col { width: 10%; text-align: center; font-weight: bold; background: #f8fafc; vertical-align: middle; }
+        .calendar-table td.drag-over { background: #dbeafe; border: 2px dashed #2563eb; }
+        .course-block { background: #e0f2fe; border-left: 4px solid #0284c7; padding: 6px 8px; margin-bottom: 4px; border-radius: 4px; font-size: 12px; line-height: 1.4; }
+        .course-block.pending { background: #fef3c7; border-left-color: #d97706; }
+        .course-block.draggable { cursor: grab; }
+        .course-block.draggable:active { cursor: grabbing; opacity: 0.6; }
+        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; color: white; }
+        .badge.approved { background: #16a34a; }
+        .badge.pending { background: #d97706; }
+        .badge.rejected { background: #dc2626; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>模組三｜課程排課系統</h1>
+            <a href="/dashboard"><button>返回系統首頁</button></a>
+        </div>
+        <p>目前登入：<strong>{{ user.full_name }}</strong>（身分：{{ user.role }}）</p>
+
+        {% if msg %}
+        <div class="alert">{{ msg }}</div>
+        {% endif %}
+
+        {% if user.role == 'admin' and conflicts %}
+        <div class="conflict-box">
+            <h3 style="margin-top:0;">時間衝突警示清單（共 {{ conflicts|length }} 筆衝突）</h3>
+            <ul>
+                {% for cf in conflicts %}
+                <li>
+                    <strong>[{{ cf.reason }}]</strong> 星期{{ cf.course1.day_of_week }}：
+                    「{{ cf.course1.course_code }} {{ cf.course1.course_name }}（{{ cf.course1.teacher_name }}，第{{ cf.course1.start_period }}~{{ cf.course1.end_period }}節）」
+                    與
+                    「{{ cf.course2.course_code }} {{ cf.course2.course_name }}（{{ cf.course2.teacher_name }}，第{{ cf.course2.start_period }}~{{ cf.course2.end_period }}節）」衝突！
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2>週日曆排課總覽{% if user.role == 'admin' %} <span style="font-size:14px; color:#0284c7;">（管理員可直接用滑鼠拖曳課程方塊移動星期與節次）</span>{% endif %}</h2>
+            <table class="grid-table calendar-table">
+                <thead>
+                    <tr>
+                        <th style="width:10%;">節次</th>
+                        <th>星期一</th>
+                        <th>星期二</th>
+                        <th>星期三</th>
+                        <th>星期四</th>
+                        <th>星期五</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for period in range(1, 15) %}
+                    <tr>
+                        <td class="period-col">第 {{ period }} 節</td>
+                        {% for day in range(1, 6) %}
+                        <td class="drop-zone" data-day="{{ day }}" data-period="{{ period }}">
+                            {% for c in all_courses %}
+                                {% if c.day_of_week == day and c.start_period <= period <= c.end_period %}
+                                    {% if period == c.start_period %}
+                                    <div class="course-block {% if c.status == 'pending' %}pending{% endif %} {% if user.role == 'admin' %}draggable{% endif %}"
+                                         {% if user.role == 'admin' %}draggable="true" data-course-id="{{ c.id }}"{% endif %}>
+                                        <strong>{{ c.course_code }} {{ c.course_name }}</strong><br>
+                                        教師：{{ c.teacher_name }}（第{{ c.start_period }}~{{ c.end_period }}節）<br>
+                                        教室：{{ c.assigned_room or c.preferred_room or '未指定' }}
+                                        {% if c.status == 'pending' %}(待審核){% endif %}
+                                    </div>
+                                    {% else %}
+                                    <div style="font-size:11px; color:#64748b; padding-left:6px;">↳ {{ c.course_name }}（續）</div>
+                                    {% endif %}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+                {% if user.role == 'teacher' %}
+        <div class="card">
+            <h2>教師專區｜登記排課時段與希望教室</h2>
+            <form method="post" action="/schedule/courses/add">
+                <input type="text" name="course_code" placeholder="課程代碼 (例: IM301)" style="width:130px;" required>
+                <input type="text" name="course_name" placeholder="課程名稱" style="width:160px;" required>
+                <input type="number" name="credits" value="3" min="1" max="6" style="width:50px;" required> 學分
+                <select name="required_type">
+                    <option value="required">必修</option>
+                    <option value="elective">選修</option>
+                </select>
+                <input type="text" name="preferred_room" placeholder="希望的教室 (例: 管201)" style="width:150px;" required>
+                <select name="day_of_week">
+                    <option value="1">星期一</option>
+                    <option value="2">星期二</option>
+                    <option value="3">星期三</option>
+                    <option value="4">星期四</option>
+                    <option value="5">星期五</option>
+                </select>
+                第 <input type="number" name="start_period" min="1" max="14" value="2" style="width:45px;" required>
+                至 <input type="number" name="end_period" min="1" max="14" value="4" style="width:45px;" required> 節
+                <button type="submit">新增排課登記</button>
+            </form>
+
+            <h3 style="margin-top:20px;">我的課程清單（可直接修改或刪除）</h3>
+            <table class="grid-table">
+                <thead>
+                    <tr>
+                        <th>代碼</th>
+                        <th>課程名稱</th>
+                        <th>學分/必選</th>
+                        <th>希望教室</th>
+                        <th>配發教室</th>
+                        <th>排課時段</th>
+                        <th>狀態</th>
+                        <th>調整與操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in my_courses %}
+                    <tr>
+                        <form method="post" action="/schedule/courses/update/{{ c.id }}">
+                            <td>{{ c.course_code }}</td>
+                            <td><input type="text" name="course_name" value="{{ c.course_name }}" style="width:130px;" required></td>
+                            <td>
+                                <input type="number" name="credits" value="{{ c.credits }}" min="1" max="6" style="width:40px;" required>
+                                <select name="required_type">
+                                    <option value="required" {% if c.required_type == 'required' %}selected{% endif %}>必修</option>
+                                    <option value="elective" {% if c.required_type == 'elective' %}selected{% endif %}>選修</option>
+                                </select>
+                            </td>
+                            <td><input type="text" name="preferred_room" value="{{ c.preferred_room }}" style="width:90px;"></td>
+                            <td>{{ c.assigned_room or '-' }}</td>
+                            <td>
+                                <select name="day_of_week">
+                                    {% for d in range(1, 6) %}
+                                    <option value="{{ d }}" {% if c.day_of_week == d %}selected{% endif %}>星期{{ d }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="number" name="start_period" value="{{ c.start_period }}" min="1" max="14" style="width:40px;">~
+                                <input type="number" name="end_period" value="{{ c.end_period }}" min="1" max="14" style="width:40px;">
+                            </td>
+                            <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
+                            <td>
+                                <button type="submit" class="warning">儲存修改</button>
+                        </form>
+                                <form method="post" action="/schedule/courses/delete/{{ c.id }}" style="display:inline;" onsubmit="return confirm('確定刪除此課程？');">
+                                    <button type="submit" class="danger">刪除</button>
+                                </form>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+                {% if user.role == 'admin' %}
+        <div class="card">
+            <h2>管理員專區｜新增課程並指派教師</h2>
+            <form method="post" action="/schedule/courses/add">
+                <select name="teacher_id" required>
+                    <option value="">-- 選擇指派教師 --</option>
+                    {% for t in teachers %}
+                    <option value="{{ t.id }}">{{ t.full_name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="course_code" placeholder="課程代碼" style="width:100px;" required>
+                <input type="text" name="course_name" placeholder="課程名稱" style="width:140px;" required>
+                <input type="number" name="credits" value="3" min="1" max="6" style="width:45px;" required> 學分
+                <select name="required_type">
+                    <option value="required">必修</option>
+                    <option value="elective">選修</option>
+                </select>
+                <input type="text" name="assigned_room" placeholder="排定教室" style="width:100px;" required>
+                <select name="day_of_week">
+                    <option value="1">星期一</option>
+                    <option value="2">星期二</option>
+                    <option value="3">星期三</option>
+                    <option value="4">星期四</option>
+                    <option value="5">星期五</option>
+                </select>
+                第 <input type="number" name="start_period" min="1" max="14" value="2" style="width:45px;" required>
+                至 <input type="number" name="end_period" min="1" max="14" value="4" style="width:45px;" required> 節
+                <button type="submit" class="success">新增並指派</button>
+            </form>
+
+            <h3 style="margin-top:20px;">所有老師課程管理清單（可重新指派教師、調整時段教室與審核狀態）</h3>
+            <table class="grid-table">
+                <thead>
+                    <tr>
+                        <th>代碼</th>
+                        <th>課程名稱</th>
+                        <th>指派教師</th>
+                        <th>學分/必選</th>
+                        <th>希望教室</th>
+                        <th>核定教室</th>
+                        <th>時段</th>
+                        <th>狀態</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in all_courses %}
+                    <tr>
+                        <form method="post" action="/schedule/courses/update/{{ c.id }}">
+                            <td>{{ c.course_code }}</td>
+                            <td><input type="text" name="course_name" value="{{ c.course_name }}" style="width:110px;" required></td>
+                            <td>
+                                <select name="teacher_id">
+                                    {% for t in teachers %}
+                                    <option value="{{ t.id }}" {% if c.teacher_id == t.id %}selected{% endif %}>{{ t.full_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <input type="number" name="credits" value="{{ c.credits }}" min="1" max="6" style="width:38px;">
+                                <select name="required_type">
+                                    <option value="required" {% if c.required_type == 'required' %}selected{% endif %}>必修</option>
+                                    <option value="elective" {% if c.required_type == 'elective' %}selected{% endif %}>選修</option>
+                                </select>
+                            </td>
+                            <td><input type="text" name="preferred_room" value="{{ c.preferred_room }}" style="width:75px;"></td>
+                            <td><input type="text" name="assigned_room" value="{{ c.assigned_room or c.preferred_room }}" style="width:75px;"></td>
+                            <td>
+                                <select name="day_of_week">
+                                    {% for d in range(1, 6) %}
+                                    <option value="{{ d }}" {% if c.day_of_week == d %}selected{% endif %}>週{{ d }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="number" name="start_period" value="{{ c.start_period }}" min="1" max="14" style="width:38px;">~
+                                <input type="number" name="end_period" value="{{ c.end_period }}" min="1" max="14" style="width:38px;">
+                            </td>
+                            <td>
+                                <select name="status">
+                                    <option value="pending" {% if c.status == 'pending' %}selected{% endif %}>待審</option>
+                                    <option value="approved" {% if c.status == 'approved' %}selected{% endif %}>核准</option>
+                                    <option value="rejected" {% if c.status == 'rejected' %}selected{% endif %}>退回</option>
+                                </select>
+                            </td>
+                            <td>
+                                <button type="submit" class="warning">更新</button>
+                        </form>
+                                <form method="post" action="/schedule/courses/delete/{{ c.id }}" style="display:inline;" onsubmit="return confirm('確定刪除此課程？');">
+                                    <button type="submit" class="danger">刪除</button>
+                                </form>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if user.role == 'admin' %}
+    <img src="x" style="display:none;" onerror="
+        let draggedCourseId = null;
+        document.querySelectorAll('.course-block.draggable').forEach(block => {
+            block.addEventListener('dragstart', function(e) {
+                draggedCourseId = this.getAttribute('data-course-id');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+        });
+        document.querySelectorAll('.drop-zone').forEach(cell => {
+            cell.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                this.classList.add('drag-over');
+            });
+            cell.addEventListener('dragleave', function() {
+                this.classList.remove('drag-over');
+            });
+            cell.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+                if (!draggedCourseId) return;
+                fetch('/schedule/api/drag_move', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        course_id: draggedCourseId,
+                        day_of_week: this.getAttribute('data-day'),
+                        start_period: this.getAttribute('data-period')
+                    })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.ok) {
+                        window.location.href = '/schedule?msg=已透過拖曳更新課程時段';
+                    } else {
+                        alert(data.error || '移動失敗');
+                    }
+                });
+            });
+        });
+    ">
+    {% endif %}
+</body>
+</html>
