@@ -21,6 +21,8 @@ from booking import router as booking_router
 load_dotenv()
 
 app = FastAPI(title="管院空間管理系統")
+from schedule import router as schedule_router
+app.include_router(schedule_router)
 
 app.add_middleware(
     SessionMiddleware,
@@ -358,6 +360,7 @@ def dashboard(request: Request):
             <div class="card">
                 <h2>模組三｜志願排課</h2>
                 <p>課程登記及排課管理。</p>
+                                <a href="/schedule"><button>進入志願排課</button></a>
             </div>
 
         </div>
