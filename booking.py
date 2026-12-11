@@ -331,18 +331,13 @@ def bookings_page(
         for idx, d in enumerate(week_info["days"])
     ]
 
-    floorplan_dir = BASE_DIR / "static" / "floorplans"
-    floorplans = {}
-    if floorplan_dir.exists():
-        for p in floorplan_dir.iterdir():
-            if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                floorplans[p.stem] = f"/static/floorplans/{p.name}"
-    ordered_floors = [f for f in ["B1", "1F", "2F", "3F", "4F"] if f in floorplans]
+    ordered_floors = ["1F", "2F", "3F", "4F", "B1"]
     active_floor = (
         selected_space["floor"]
-        if selected_space and selected_space.get("floor") in floorplans
-        else (ordered_floors[0] if ordered_floors else "")
+        if selected_space and selected_space.get("floor") in ordered_floors
+        else "1F"
     )
+    space_by_code = {s["code"]: s for s in spaces}
 
     return templates.TemplateResponse(
         request=request,
@@ -351,12 +346,12 @@ def bookings_page(
             "user": user,
             "csrf_token": csrf_token,
             "spaces": spaces,
+            "space_by_code": space_by_code,
             "selected_space": selected_space,
             "items": items,
             "week_info": week_info,
             "calendar_days": calendar_days,
             "my_bookings": my_bookings,
-            "floorplans": floorplans,
             "ordered_floors": ordered_floors,
             "active_floor": active_floor,
             "today_iso": date.today().isoformat(),

@@ -148,66 +148,99 @@
             color: #ffffff;
             border-color: #2f6f62;
         }
-        .floorplan-stage {
+        .floor-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 12px;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border-radius: 3px;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+        .vector-map-wrap {
+            overflow-x: auto;
+            padding-bottom: 6px;
+        }
+        .vector-map {
             position: relative;
             width: 100%;
-            max-width: 1020px;
-            margin: auto;
-            border-radius: 12px;
-            overflow: hidden;
+            min-width: 780px;
+            aspect-ratio: 16 / 9;
+            background: #f8faf9;
             border: 1px solid #e2e8e5;
-            background: #ffffff;
+            border-radius: 14px;
+            overflow: hidden;
         }
-        .floorplan-stage img {
-            display: block;
-            width: 100%;
-            height: auto;
-        }
-        .room-pin {
+        .map-block {
             position: absolute;
-            transform: translate(-50%, -50%);
-            background: rgba(255, 255, 255, 0.92);
-            color: #1e293b;
-            border: 1.5px solid #2f6f62;
-            border-radius: 999px;
-            padding: 3px 9px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 4px;
             font-size: 11px;
-            font-weight: 700;
+            line-height: 1.25;
             text-decoration: none;
-            white-space: nowrap;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
-            transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-            z-index: 5;
+            box-sizing: border-box;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
         }
-        .room-pin:hover {
-            transform: translate(-50%, -50%) scale(1.22);
-            background: #2f6f62;
-            color: #ffffff;
-            box-shadow: 0 6px 16px rgba(47, 111, 98, 0.35);
+        .map-block strong { font-size: 12px; display: block; }
+        .map-block span { font-size: 10px; opacity: 0.85; }
+        .map-room {
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+            z-index: 4;
+        }
+        .map-room.type-classroom { background: #e8f1fb; border: 1.5px solid #bfdbfe; color: #1e3a8a; }
+        .map-room.type-lab { background: #e6f4f1; border: 1.5px solid #b6dfd5; color: #1f5449; }
+        .map-room.type-meeting { background: #f8f1e5; border: 1.5px solid #ead8b8; color: #7c5819; }
+        .map-room:hover {
+            transform: scale(1.07);
+            box-shadow: 0 8px 20px rgba(47, 111, 98, 0.24);
+            border-color: #2f6f62;
             z-index: 20;
         }
-        .room-pin.selected {
-            background: #2f6f62;
-            color: #ffffff;
-            box-shadow: 0 0 0 4px rgba(47, 111, 98, 0.25);
+        .map-room.selected {
+            background: #2f6f62 !important;
+            border-color: #1e4d43 !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 4px rgba(47, 111, 98, 0.22);
             z-index: 15;
         }
-        .room-pin .pin-tip {
-            display: none;
-            position: absolute;
-            bottom: 125%;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #0f172a;
-            color: #ffffff;
-            padding: 5px 9px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 500;
-            white-space: nowrap;
-            pointer-events: none;
+        .map-struct {
+            background: #e9eef2;
+            border: 1px solid #d5dde5;
+            color: #64748b;
+            font-size: 10px;
+            z-index: 2;
         }
-        .room-pin:hover .pin-tip { display: block; }
+        .map-stairs {
+            background: #334155;
+            color: #f8fafc;
+            font-size: 10px;
+            font-weight: 600;
+            z-index: 3;
+        }
+        .map-courtyard {
+            background: transparent;
+            border: 1.5px dashed #cbd5e1;
+            color: #94a3b8;
+            font-size: 12px;
+            letter-spacing: 2px;
+            z-index: 1;
+        }
+        .map-semicircle-right {
+            border-radius: 8px 999px 999px 8px;
+        }
         @media (max-width: 960px) {
             .week-grid { grid-template-columns: repeat(2, 1fr); }
         }
@@ -261,13 +294,30 @@
     <div class="alert alert-error">{{ err }}</div>
     {% endif %}
 
-    {% if ordered_floors %}
-    <!-- 互動式樓層平面圖選教室 -->
+    {% macro room_tile(code, label, kind, left, top, width, height, extra_cls='') %}
+        {% set sp = space_by_code.get(code) %}
+        {% if sp %}
+        <a href="/bookings?space_id={{ sp.id }}&week={{ week_info.monday.isoformat() }}"
+           title="{{ sp.name }}（{{ sp.capacity }}人）｜點擊查看可預約時段"
+           class="map-block map-room type-{{ kind }} {{ extra_cls }} {% if selected_space and sp.id == selected_space.id %}selected{% endif %}"
+           style="left:{{ left }}%; top:{{ top }}%; width:{{ width }}%; height:{{ height }}%;">
+            <strong>{{ code }}</strong>
+            <span>{{ label }}</span>
+        </a>
+        {% else %}
+        <div class="map-block map-struct {{ extra_cls }}" style="left:{{ left }}%; top:{{ top }}%; width:{{ width }}%; height:{{ height }}%;">
+            <strong>{{ code }}</strong>
+            <span>{{ label }}</span>
+        </div>
+        {% endif %}
+    {% endmacro %}
+
+    <!-- 互動式向量方塊平面圖 -->
     <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
             <div>
-                <h2 style="margin:0;">管院樓層平面圖選教室</h2>
-                <div style="font-size:13px; color:#64748b; margin-top:2px;">滑鼠移至教室按鈕可預覽資訊，點擊立即查看該教室本週可預約時段</div>
+                <h2 style="margin:0;">管院互動式平面圖選教室</h2>
+                <div style="font-size:13px; color:#64748b; margin-top:2px;">滑鼠移至教室方塊會微幅放大，點擊直接切換該教室並檢視本週可預約時段</div>
             </div>
             <div class="floor-tabs">
                 {% for fl in ordered_floors %}
@@ -276,23 +326,166 @@
             </div>
         </div>
 
-        {% for fl in ordered_floors %}
-        <div class="floorplan-stage floor-panel" id="floor-panel-{{ fl }}" style="display: {% if fl == active_floor %}block{% else %}none{% endif %};">
-            <img src="{{ floorplans[fl] }}" alt="{{ fl }} 樓層平面圖">
-            {% for s in spaces %}
-                {% if s.floor == fl and s.map_x is not none and s.map_y is not none %}
-                <a href="/bookings?space_id={{ s.id }}&week={{ week_info.monday.isoformat() }}"
-                   class="room-pin {% if selected_space and s.id == selected_space.id %}selected{% endif %}"
-                   style="left: {{ s.map_x }}%; top: {{ s.map_y }}%;">
-                    {{ s.code }}
-                    <span class="pin-tip">{{ s.name }}（{{ s.capacity }}人）｜點擊看可預約時段</span>
-                </a>
-                {% endif %}
-            {% endfor %}
+        <div class="floor-legend">
+            <span><i class="legend-dot" style="background:#e8f1fb; border:1px solid #93c5fd;"></i>一般教室</span>
+            <span><i class="legend-dot" style="background:#e6f4f1; border:1px solid #6ee7b7;"></i>實驗室／專業教室</span>
+            <span><i class="legend-dot" style="background:#f8f1e5; border:1px solid #fcd34d;"></i>會議室／講堂</span>
+            <span><i class="legend-dot" style="background:#2f6f62;"></i>目前已選中</span>
+            <span><i class="legend-dot" style="background:#334155;"></i>樓梯／電梯</span>
         </div>
-        {% endfor %}
+
+        <div class="vector-map-wrap">
+            <!-- 1F 向量平面圖 -->
+            <div class="vector-map floor-panel" id="floor-panel-1F" style="display: {% if active_floor == '1F' %}block{% else %}none{% endif %};">
+                <div class="map-block map-courtyard" style="left:5%; top:8%; width:24%; height:64%;">戶外廣場（西側）</div>
+                <div class="map-block map-courtyard" style="left:33%; top:50%; width:46%; height:24%;">中　庭</div>
+
+                <!-- 中央教學方塊區 -->
+                {{ room_tile('106', 'AI物聯網', 'lab', 52, 16, 10, 14) }}
+                {{ room_tile('107', '智慧系統', 'lab', 63, 16, 10, 14) }}
+                <div class="map-block map-stairs" style="left:74%; top:16%; width:6%; height:14%;">甲梯</div>
+                {{ room_tile('104', '資料分析', 'lab', 52, 32, 10, 14) }}
+                {{ room_tile('103', '系統思考', 'lab', 63, 32, 10, 14) }}
+                <div class="map-block map-struct" style="left:74%; top:32%; width:6%; height:14%;">廁所</div>
+
+                <!-- 東側長廊 -->
+                {{ room_tile('109', '多功能會議', 'meeting', 84, 6, 12, 13) }}
+                <div class="map-block map-struct" style="left:84%; top:20%; width:12%; height:10%;">育成中心</div>
+                {{ room_tile('112', '一般教室', 'classroom', 84, 31, 12, 13) }}
+                {{ room_tile('113', '一般(觀餐)', 'classroom', 84, 45, 12, 13) }}
+                {{ room_tile('115', '一般教室', 'classroom', 84, 59, 12, 13) }}
+                <div class="map-block map-struct" style="left:84%; top:73%; width:12%; height:11%;">育成培育室</div>
+                <div class="map-block map-stairs" style="left:88%; top:85%; width:8%; height:11%;">乙梯</div>
+
+                <!-- 南側長廊 -->
+                {{ room_tile('135', '電子化企業', 'lab', 4, 80, 10, 16) }}
+                {{ room_tile('136', '科技經濟', 'lab', 15, 80, 10, 16) }}
+                <div class="map-block map-stairs" style="left:26%; top:80%; width:4%; height:16%;">丁梯</div>
+                <div class="map-block map-struct" style="left:31%; top:80%; width:12%; height:16%;">門廳（主出入口）</div>
+                <div class="map-block map-stairs" style="left:44%; top:80%; width:4%; height:16%;">丙梯</div>
+                {{ room_tile('127', '水沙連教室', 'classroom', 49, 80, 11, 16) }}
+                <div class="map-block map-struct" style="left:61%; top:80%; width:26%; height:16%;">院長室 / 教院辦公室</div>
+            </div>
+
+            <!-- 2F 向量平面圖 -->
+            <div class="vector-map floor-panel" id="floor-panel-2F" style="display: {% if active_floor == '2F' %}block{% else %}none{% endif %};">
+                <div class="map-block map-courtyard" style="left:30%; top:50%; width:50%; height:25%;">挑空／中庭</div>
+
+                <!-- 西側長廊與大會議室 -->
+                {{ room_tile('260', '會議室', 'meeting', 4, 14, 10, 18) }}
+                <div class="map-block map-stairs" style="left:4%; top:33%; width:6%; height:8%;">己梯</div>
+                {{ room_tile('268', '大型會議室', 'meeting', 16, 10, 17, 28, 'map-semicircle-right') }}
+                <div class="map-block map-struct" style="left:4%; top:43%; width:10%; height:8%;">門廳西側</div>
+                <div class="map-block map-struct" style="left:4%; top:52%; width:10%; height:26%;">研究室區</div>
+
+                <!-- 中央教學方塊區 -->
+                {{ room_tile('206', '一般(國企)', 'classroom', 52, 16, 10, 14) }}
+                {{ room_tile('207', '一般(國企)', 'classroom', 63, 16, 10, 14) }}
+                <div class="map-block map-stairs" style="left:74%; top:16%; width:6%; height:14%;">甲梯</div>
+                {{ room_tile('204', '一般(資管)', 'classroom', 52, 32, 10, 14) }}
+                {{ room_tile('203', '一般(資管)', 'classroom', 63, 32, 10, 14) }}
+                <div class="map-block map-struct" style="left:74%; top:32%; width:6%; height:14%;">廁所</div>
+
+                <!-- 東側長廊 -->
+                <div class="map-block map-struct" style="left:84%; top:6%; width:12%; height:10%;">露台</div>
+                {{ room_tile('210', '一般(經濟)', 'classroom', 84, 17, 12, 14) }}
+                {{ room_tile('212', '一般(財金)', 'classroom', 84, 32, 12, 14) }}
+                {{ room_tile('213', '一般教室', 'classroom', 84, 47, 12, 14) }}
+                {{ room_tile('215', '一般教室', 'classroom', 84, 62, 12, 14) }}
+                <div class="map-block map-stairs" style="left:88%; top:80%; width:8%; height:16%;">乙梯</div>
+
+                <!-- 南側長廊 -->
+                {{ room_tile('241', '一般教室', 'classroom', 10, 80, 14, 16) }}
+                <div class="map-block map-struct" style="left:25%; top:80%; width:10%; height:16%;">研究室/實驗</div>
+                <div class="map-block map-stairs" style="left:36%; top:80%; width:4%; height:16%;">丁梯</div>
+                <div class="map-block map-struct" style="left:41%; top:80%; width:9%; height:16%;">挑空</div>
+                <div class="map-block map-stairs" style="left:51%; top:80%; width:4%; height:16%;">丙梯</div>
+                {{ room_tile('228', '一般教室', 'classroom', 56, 80, 13, 16) }}
+                {{ room_tile('226', '一般教室', 'classroom', 70, 80, 13, 16) }}
+            </div>
+
+            <!-- 3F 向量平面圖 -->
+            <div class="vector-map floor-panel" id="floor-panel-3F" style="display: {% if active_floor == '3F' %}block{% else %}none{% endif %};">
+                <div class="map-block map-courtyard" style="left:30%; top:48%; width:50%; height:26%;">挑空／中庭</div>
+
+                <!-- 西側長廊與會議廳 -->
+                <div class="map-block map-struct" style="left:4%; top:14%; width:10%; height:18%;">院長室/院辦</div>
+                {{ room_tile('371', '3F會議廳', 'meeting', 16, 10, 17, 28, 'map-semicircle-right') }}
+                <div class="map-block map-struct" style="left:4%; top:45%; width:10%; height:22%;">行政辦公室</div>
+                {{ room_tile('350', '國企研討室', 'meeting', 4, 68, 10, 11) }}
+
+                <!-- 中央研究區 -->
+                <div class="map-block map-struct" style="left:52%; top:16%; width:21%; height:28%;">研究中心 / 專班辦公室</div>
+                <div class="map-block map-stairs" style="left:74%; top:16%; width:6%; height:14%;">甲梯</div>
+
+                <!-- 東側長廊 -->
+                {{ room_tile('312', '一般教室', 'classroom', 84, 15, 12, 15) }}
+                <div class="map-block map-struct" style="left:84%; top:32%; width:12%; height:44%;">經濟系辦公室 / 研討室</div>
+                <div class="map-block map-stairs" style="left:88%; top:80%; width:8%; height:16%;">乙梯</div>
+
+                <!-- 南側長廊 -->
+                {{ room_tile('342', '咖啡飲調', 'lab', 12, 80, 11, 16) }}
+                <div class="map-block map-struct" style="left:24%; top:80%; width:12%; height:16%;">觀餐系辦</div>
+                <div class="map-block map-stairs" style="left:37%; top:80%; width:4%; height:16%;">丁梯</div>
+                <div class="map-block map-stairs" style="left:49%; top:80%; width:4%; height:16%;">丙梯</div>
+                {{ room_tile('332', '一般(觀餐)', 'classroom', 54, 80, 8, 16) }}
+                {{ room_tile('331', '一般(觀餐)', 'classroom', 63, 80, 8, 16) }}
+                {{ room_tile('329', '一般(經濟)', 'classroom', 72, 80, 7, 16) }}
+                {{ room_tile('328', '一般(國企)', 'classroom', 80, 80, 7, 16) }}
+            </div>
+
+            <!-- 4F 向量平面圖 -->
+            <div class="vector-map floor-panel" id="floor-panel-4F" style="display: {% if active_floor == '4F' %}block{% else %}none{% endif %};">
+                <div class="map-block map-courtyard" style="left:17%; top:12%; width:18%; height:26%;">屋頂平台</div>
+                <div class="map-block map-courtyard" style="left:30%; top:48%; width:50%; height:26%;">中庭上方</div>
+
+                <!-- 西側長廊 -->
+                {{ room_tile('462', '烘焙廚藝', 'lab', 4, 14, 10, 14) }}
+                {{ room_tile('461', '飲調教室', 'lab', 4, 29, 10, 14) }}
+                {{ room_tile('457', '一般教室', 'classroom', 4, 44, 10, 14) }}
+                <div class="map-block map-struct" style="left:4%; top:59%; width:10%; height:19%;">財金系辦 / 研討室</div>
+
+                <!-- 中央與東側研究室 -->
+                <div class="map-block map-struct" style="left:52%; top:16%; width:21%; height:16%;">國企系研究生室</div>
+                <div class="map-block map-stairs" style="left:74%; top:16%; width:6%; height:16%;">甲梯</div>
+                <div class="map-block map-struct" style="left:84%; top:16%; width:12%; height:60%;">教師研究室群</div>
+                <div class="map-block map-stairs" style="left:88%; top:80%; width:8%; height:16%;">乙梯</div>
+
+                <!-- 南側長廊 -->
+                {{ room_tile('443', '一般教室', 'classroom', 11, 80, 11, 16) }}
+                <div class="map-block map-struct" style="left:23%; top:80%; width:14%; height:16%;">資管系辦</div>
+                <div class="map-block map-stairs" style="left:38%; top:80%; width:4%; height:16%;">丁梯</div>
+                <div class="map-block map-struct" style="left:43%; top:80%; width:7%; height:16%;">挑空</div>
+                <div class="map-block map-stairs" style="left:51%; top:80%; width:4%; height:16%;">丙梯</div>
+                <div class="map-block map-struct" style="left:56%; top:80%; width:18%; height:16%;">國企系辦</div>
+                {{ room_tile('427', '一般教室', 'classroom', 75, 80, 12, 16) }}
+            </div>
+
+            <!-- B1 向量平面圖 -->
+            <div class="vector-map floor-panel" id="floor-panel-B1" style="display: {% if active_floor == 'B1' %}block{% else %}none{% endif %};">
+                <div class="map-block map-courtyard" style="left:6%; top:10%; width:38%; height:64%;">停車場（兼防空避難室）</div>
+                <div class="map-block map-courtyard" style="left:46%; top:50%; width:34%; height:24%;">下沉中庭</div>
+
+                <!-- 中央實驗室區 -->
+                <div class="map-block map-struct" style="left:50%; top:16%; width:23%; height:14%;">管院列管教室 B07~B09</div>
+                <div class="map-block map-stairs" style="left:74%; top:16%; width:6%; height:14%;">甲梯</div>
+                {{ room_tile('B05', '3D列印', 'lab', 50, 32, 7, 14) }}
+                {{ room_tile('B04', '3D掃描儀', 'lab', 58, 32, 7, 14) }}
+                {{ room_tile('B03', '資安食安', 'lab', 66, 32, 7, 14) }}
+                <div class="map-block map-struct" style="left:74%; top:32%; width:6%; height:14%;">廁所</div>
+
+                <!-- 東側長廊 -->
+                {{ room_tile('B11', '袁頌西講堂', 'meeting', 84, 10, 12, 24) }}
+                {{ room_tile('B12', '餐旅服務', 'lab', 84, 36, 12, 15) }}
+                {{ room_tile('B13', '網路資安', 'lab', 84, 52, 12, 15) }}
+                {{ room_tile('B15', '未來教室', 'classroom', 84, 68, 12, 15) }}
+                <div class="map-block map-stairs" style="left:88%; top:84%; width:8%; height:12%;">乙梯</div>
+
+                <!-- 南側機房與教室 -->
+                <div class="map-block map-struct" style="left:36%; top:80%; width:50%; height:16%;">機電空間 / B24 / B28 列管教室</div>
+            </div>
+        </div>
     </div>
-    {% endif %}
 
     <!-- 教室選擇與每週借用日曆 -->
     <div class="card">
