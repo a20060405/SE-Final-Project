@@ -112,41 +112,71 @@ def get_week_bounds(week_str: Optional[str] = None):
     }
 
 
+PERIOD_TIMES = {
+    1: (time(7, 10), time(8, 0)),
+    2: (time(8, 10), time(9, 0)),
+    3: (time(9, 10), time(10, 0)),
+    4: (time(10, 10), time(11, 0)),
+    5: (time(11, 10), time(12, 0)),
+    6: (time(12, 10), time(13, 0)),
+    7: (time(13, 30), time(14, 20)),
+    8: (time(14, 30), time(15, 20)),
+    9: (time(15, 30), time(16, 20)),
+    10: (time(16, 30), time(17, 20)),
+    11: (time(17, 30), time(18, 20)),
+    12: (time(18, 30), time(19, 20)),
+    13: (time(19, 30), time(20, 20)),
+    14: (time(20, 30), time(21, 20)),
+    15: (time(21, 30), time(22, 20)),
+}
+
+
 def check_schedule_conflict(cur, space_id: int, booking_date: date, start_t: time, end_t: time) -> Optional[str]:
     """
-    預留與模組 3（排課系統）的衝突檢查介面。
-    若資料庫中已建立 schedules 資料表，檢查該教室在指定日期/星期與時段是否已有排課。
+    與模組 3（排課系統 courses 資料表）進行衝突檢查。
+    檢查該教室在指定星期與時段是否已有已排定或待審核的有效課程（status != 'rejected'）。
     """
     cur.execute(
         """
         SELECT EXISTS (
             SELECT 1
             FROM information_schema.tables
-            WHERE table_schema = 'public' AND table_name = 'schedules'
-        ) AS has_schedules
+            WHERE table_schema = 'public' AND table_name = 'courses'
+        ) AS has_courses
         """
     )
     row = cur.fetchone()
-    if not row or not row["has_schedules"]:
+    if not row or not row["has_courses"]:
         return None
 
-    # 支援常見排課欄位：space_id, day_of_week (1=週一..7=週日), start_time, end_time
+    cur.execute("SELECT code FROM spaces WHERE id = %s", (space_id,))
+    space_row = cur.fetchone()
+    if not space_row:
+        return None
+    space_code = space_row["code"]
+
     day_of_week = booking_date.isoweekday()
     cur.execute(
         """
-        SELECT course_name
-        FROM schedules
-        WHERE space_id = %s
-          AND day_of_week = %s
-          AND start_time < %s
-          AND end_time > %s
-        LIMIT 1
+        SELECT course_name, start_period, end_period
+        FROM courses
+        WHERE day_of_week = %s
+          AND status != 'rejected'
+          AND (
+              assigned_room = %s
+              OR (assigned_room = '' AND preferred_room = %s)
+          )
         """,
-        (space_id, day_of_week, end_t, start_t),
+        (day_of_week, space_code, space_code),
     )
-    conflict = cur.fetchone()
-    if conflict:
-        return f"該時段已有排課（{conflict.get('course_name', '課程')}），無法預約或核准。"
+    for course in cur.fetchall():
+        c_start = PERIOD_TIMES.get(course["start_period"], (time(8, 0), time(9, 0)))[0]
+        c_end = PERIOD_TIMES.get(course["end_period"], (time(8, 0), time(9, 0)))[1]
+        if c_start < end_t and c_end > start_t:
+            return (
+                f"該時段已有課程排課（{course['course_name']}，"
+                f"{c_start.strftime('%H:%M')}-{c_end.strftime('%H:%M')}），無法預約或核准。"
+            )
     return None
 
 

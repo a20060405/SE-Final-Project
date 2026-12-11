@@ -4,60 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>空間／物品預約借用｜管院空間管理系統</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
     <style>
-        * { box-sizing: border-box; }
-        body {
-            font-family: Arial, "Microsoft JhengHei", sans-serif;
-            background: #f1f5f9;
-            color: #334155;
-            margin: 0;
-            padding: 24px;
-        }
-        .container { max-width: 1200px; margin: auto; }
+        body { padding: 0; }
+        .container { max-width: 1240px; margin: 24px auto; padding: 0 20px 40px; }
         .header {
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
-        .header h1 { margin: 0; font-size: 24px; color: #1e293b; }
-        .nav-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        .btn {
-            display: inline-block;
-            background: #527da7;
-            color: #fff;
-            border: none;
-            padding: 9px 16px;
-            border-radius: 8px;
-            cursor: pointer;
-            text-decoration: none;
-            font-size: 14px;
-        }
-        .btn:hover { background: #3f668c; }
-        .btn-outline {
-            background: #fff;
-            color: #527da7;
-            border: 1px solid #cbd5e1;
-        }
-        .btn-outline:hover { background: #e2e8f0; }
-        .card {
-            background: #fff;
-            border-radius: 12px;
-            padding: 20px 24px;
-            margin-bottom: 20px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-        }
-        .card h2 { margin-top: 0; font-size: 18px; color: #1e293b; }
-        .alert {
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            font-size: 14px;
-        }
-        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
-        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .header h1 { margin: 0; font-size: 22px; color: #0f172a; }
         .toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -182,6 +141,26 @@
     </style>
 </head>
 <body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="/dashboard" class="brand">
+            <span class="brand-badge">NCNU 管院</span>
+            <span class="brand-title">空間與課程管理系統</span>
+        </a>
+        <nav class="nav-links">
+            <a href="/dashboard" class="nav-link">首頁</a>
+            <a href="/spaces" class="nav-link">空間查詢</a>
+            <a href="/bookings" class="nav-link active">預約借用</a>
+            <a href="/schedule" class="nav-link">志願排課</a>
+            {% if user.role == 'admin' %}
+            <a href="/admin/bookings" class="nav-link">預約管理</a>
+            {% endif %}
+            <form method="post" action="/logout" style="margin:0;">
+                <button type="submit" class="btn btn-outline" style="padding:6px 12px; font-size:13px;">登出</button>
+            </form>
+        </nav>
+    </div>
+</header>
 <div class="container">
     <div class="header">
         <div>
@@ -191,7 +170,6 @@
             </div>
         </div>
         <div class="nav-links">
-            <a href="/dashboard" class="btn btn-outline">返回系統首頁</a>
             <a href="#my-bookings" class="btn btn-outline">我的借用紀錄</a>
             {% if user.role == 'admin' %}
             <a href="/admin/bookings" class="btn">管理員預約管理</a>
@@ -232,7 +210,7 @@
 
         {% if selected_space %}
         <div class="space-meta">
-            <img src="/static/images/spaces/{{ selected_space.code }}.svg" alt="{{ selected_space.name }}" class="space-preview-img">
+            <img src="/static/images/spaces/{{ selected_space.code }}.svg" alt="{{ selected_space.name }}" class="space-preview-img" onerror="this.style.display='none'">
             <div>
                 <div style="font-size: 16px; color: #1e293b; margin-bottom: 6px;">
                     <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>

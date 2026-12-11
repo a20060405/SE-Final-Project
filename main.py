@@ -277,12 +277,19 @@ def dashboard(request: Request):
 
     if user["role"] == "admin":
         admin_card = """
-        <div class="card">
-            <h2>帳號審核管理</h2>
-            <p>審核新註冊的使用者帳號。</p>
-            <a href="/admin/users">
-                <button>進入帳號審核</button>
-            </a>
+        <div class="card" style="border-left: 4px solid #2563eb;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span class="badge badge-borrowed" style="margin-bottom:6px;">管理員專區</span>
+                    <h2 style="margin:4px 0;">系統管理與審核中心</h2>
+                    <p style="margin:0; color:#64748b; font-size:14px;">快速前往帳號審核、教室空間維護與預約借用審核。</p>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                    <a href="/admin/users" class="btn">帳號審核管理</a>
+                    <a href="/admin/spaces" class="btn btn-outline">空間資料管理</a>
+                    <a href="/admin/bookings" class="btn btn-outline">預約借用管理</a>
+                </div>
+            </div>
         </div>
         """
 
@@ -291,83 +298,128 @@ def dashboard(request: Request):
     <html lang="zh-TW">
     <head>
         <meta charset="UTF-8">
-        <title>管院空間管理系統</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>系統首頁｜管院空間管理系統</title>
+        <link rel="stylesheet" href="/static/css/theme.css">
         <style>
-            body {{
-                font-family: Arial, sans-serif;
-                background: #f1f5f9;
-                padding: 40px;
-                color: #334155;
-            }}
-
-            .container {{
-                max-width: 1000px;
-                margin: auto;
-            }}
-
-            .header {{
+            .hero {{
+                background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+                border: 1px solid #dbeafe;
+                border-radius: 16px;
+                padding: 26px 28px;
+                margin-bottom: 22px;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
+                flex-wrap: wrap;
+                gap: 16px;
             }}
-
-            .card {{
-                background: white;
+            .module-grid {{
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                gap: 20px;
+            }}
+            .module-card {{
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 14px;
                 padding: 24px;
-                margin-top: 20px;
-                border-radius: 12px;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                transition: transform 0.15s, box-shadow 0.15s;
             }}
-
-            button {{
-                background: #527da7;
-                color: white;
-                border: none;
-                padding: 10px 20px;
-                border-radius: 8px;
-                cursor: pointer;
+            .module-card:hover {{
+                transform: translateY(-2px);
+                box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+            }}
+            .module-tag {{
+                display: inline-block;
+                background: #eff6ff;
+                color: #1d4ed8;
+                font-size: 12px;
+                font-weight: 700;
+                padding: 4px 10px;
+                border-radius: 999px;
+                margin-bottom: 10px;
+            }}
+            .module-desc {{
+                color: #64748b;
+                font-size: 14px;
+                margin: 8px 0 20px;
+                line-height: 1.6;
             }}
         </style>
     </head>
-
     <body>
-        <div class="container">
-
-            <div class="header">
-                <h1>管院空間管理系統</h1>
-
-                <form method="post" action="/logout">
-                    <button type="submit">登出</button>
-                </form>
-            </div>
-
-            <p>
-                歡迎，{escape(user["full_name"])}
-                ｜身分：{role}
-            </p>
-
-        {admin_card}
-
-            <div class="card">
-                <h2>模組一｜管院空間查詢</h2>
-                <p>查詢教室及空間資訊。</p>
-		<a href="/spaces"><button>進入空間查詢</button></a>
-            </div>
-
-            <div class="card">
-                <h2>模組二｜空間／物品預約借用</h2>
-                <p>預約教室、借用物品及查詢紀錄。</p>
-                <a href="/bookings">
-                    <button>進入預約借用</button>
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a href="/dashboard" class="brand">
+                    <span class="brand-badge">NCNU 管院</span>
+                    <span class="brand-title">空間與課程管理系統</span>
                 </a>
-                {'''<a href="/admin/bookings" style="margin-left: 8px;"><button>預約管理（管理員）</button></a>''' if user["role"] == "admin" else ""}
+                <nav class="nav-links">
+                    <a href="/dashboard" class="nav-link active">首頁</a>
+                    <a href="/spaces" class="nav-link">空間查詢</a>
+                    <a href="/bookings" class="nav-link">預約借用</a>
+                    <a href="/schedule" class="nav-link">志願排課</a>
+                    <form method="post" action="/logout" style="margin:0;">
+                        <button type="submit" class="btn btn-outline" style="padding:6px 12px; font-size:13px;">登出</button>
+                    </form>
+                </nav>
+            </div>
+        </header>
+
+        <div class="page-container">
+            <div class="hero">
+                <div>
+                    <div style="font-size:13px; color:#2563eb; font-weight:600; margin-bottom:4px;">國立暨南國際大學管理學院</div>
+                    <h1 style="margin:0; font-size:24px; color:#0f172a;">歡迎回來，{escape(user["full_name"])}</h1>
+                    <div style="margin-top:6px; font-size:14px; color:#475569;">
+                        目前登入身分：<span class="badge badge-approved">{role}</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="card">
-                <h2>模組三｜志願排課</h2>
-                <p>課程登記及排課管理。</p>
-                                <a href="/schedule"><button>進入志願排課</button></a>
-            </div>
+            {admin_card}
 
+            <div class="module-grid">
+                <div class="module-card">
+                    <div>
+                        <span class="module-tag">模組一</span>
+                        <h2 style="margin:0; font-size:19px;">管院空間查詢</h2>
+                        <p class="module-desc">瀏覽各樓層教室資訊、容納人數、設備說明、平面圖位置標示與 360° 全景檢視。</p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="/spaces" class="btn">進入空間查詢</a>
+                        {'''<a href="/admin/spaces" class="btn btn-outline">空間管理</a>''' if user["role"] == "admin" else ""}
+                    </div>
+                </div>
+
+                <div class="module-card">
+                    <div>
+                        <span class="module-tag">模組二</span>
+                        <h2 style="margin:0; font-size:19px;">空間／物品預約借用</h2>
+                        <p class="module-desc">查看教室每週借用日曆、線上申請借用空間與多項器材設備，並追蹤審核與領用狀態。</p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="/bookings" class="btn">進入預約借用</a>
+                        {'''<a href="/admin/bookings" class="btn btn-outline">預約管理</a>''' if user["role"] == "admin" else ""}
+                    </div>
+                </div>
+
+                <div class="module-card">
+                    <div>
+                        <span class="module-tag">模組三</span>
+                        <h2 style="margin:0; font-size:19px;">志願排課系統</h2>
+                        <p class="module-desc">檢視全院週日曆課表、教師課程時段登記與調整，以及管理員排課衝突偵測與拖曳排課。</p>
+                    </div>
+                    <div>
+                        <a href="/schedule" class="btn">進入志願排課</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </body>
     </html>

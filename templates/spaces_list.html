@@ -40,12 +40,13 @@
 <div class="card">
     {% if spaces %}
     <table>
-        <tr><th>編號</th><th>名稱</th><th>樓層</th><th>容納人數</th></tr>
+        <tr><th>編號</th><th>名稱</th><th>樓層</th><th>類型</th><th>容納人數</th></tr>
         {% for s in spaces %}
         <tr>
             <td><a href="/spaces/{{ s.id }}">{{ s.code }}</a></td>
             <td>{{ s.name }}</td>
             <td>{{ s.floor }}</td>
+            <td>{{ space_types.get(s.space_type, s.space_type) }}</td>
             <td>{{ s.capacity if s.capacity is not none else "—" }}</td>
         </tr>
         {% endfor %}

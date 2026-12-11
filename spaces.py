@@ -1,4 +1,4 @@
-"""模組一：管院空間查詢（360 全景暫不實作）。
+"""模組一：管院空間查詢。
 
 用法：在 main.py 加上
     from spaces import router as spaces_router
@@ -22,12 +22,23 @@ router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
+PANORAMA_DIR = BASE_DIR / "static" / "panoramas"
 FLOORPLAN_DIR = BASE_DIR / "static" / "floorplans"
+PANORAMA_DIR.mkdir(parents=True, exist_ok=True)
 FLOORPLAN_DIR.mkdir(parents=True, exist_ok=True)
 
+PANORAMA_URL_PREFIX = "/static/panoramas/"
 IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 FLOOR_PATTERN = re.compile(r"^[A-Za-z0-9]{1,10}$")
+
+# 空間類型（存英文代碼，畫面顯示中文）
+SPACE_TYPES = {
+    "classroom": "教室",
+    "meeting_room": "會議室",
+    "lab": "電腦教室／實驗室",
+    "other": "其他",
+}
 
 FLASH = {
     "saved": "已儲存。",
@@ -111,6 +122,19 @@ def save_image(upload: UploadFile, directory: Path, stem: str | None = None) -> 
     return filename
 
 
+def delete_local_panorama(url: str | None):
+    """只刪除我們自己上傳的全景圖；外部網址或其他路徑一律不動。"""
+    if not url or not url.startswith(PANORAMA_URL_PREFIX):
+        return
+    filename = url[len(PANORAMA_URL_PREFIX):]
+    # 必須是單純的檔名：不能有目錄分隔符號，也不能以 . 開頭（避免 ../ 之類）
+    if not filename or "/" in filename or "\\" in filename or filename.startswith("."):
+        return
+    path = PANORAMA_DIR / filename
+    if path.is_file():
+        path.unlink()
+
+
 def get_floorplans() -> dict:
     """回傳 {樓層: 圖片網址}"""
     plans = {}
@@ -131,27 +155,46 @@ def get_space(space_id: int):
             return cur.fetchone()
 
 
-def parse_space_form(code, name, floor, capacity, description, equipment, map_x, map_y):
-    data = {
+def parse_space_form(
+    code, name, floor, building, space_type, capacity, description,
+    equipment, map_x, map_y, panorama_url, is_active,
+):
+    raw = {
         "code": code.strip(),
         "name": name.strip(),
         "floor": floor.strip(),
-        "capacity": None,
+        "building": building.strip(),
+        "space_type": space_type.strip(),
+        "capacity": capacity.strip(),
         "description": description.strip(),
         "equipment": equipment.strip(),
-        "map_x": None,
-        "map_y": None,
+        "map_x": map_x.strip(),
+        "map_y": map_y.strip(),
+        "panorama_url": panorama_url.strip(),
+        "is_active": bool(is_active),
     }
-    raw = {**data, "capacity": capacity.strip(), "map_x": map_x.strip(), "map_y": map_y.strip()}
+    data = {**raw, "capacity": None, "map_x": None, "map_y": None,
+            "panorama_url": raw["panorama_url"] or None}
 
-    if not data["code"] or len(data["code"]) > 30:
+    if not raw["code"] or len(raw["code"]) > 30:
         return raw, "教室編號必填，且不可超過 30 字。"
-    if not data["name"] or len(data["name"]) > 100:
+    if not raw["name"] or len(raw["name"]) > 100:
         return raw, "教室名稱必填，且不可超過 100 字。"
-    if not FLOOR_PATTERN.match(data["floor"]):
+    if not FLOOR_PATTERN.match(raw["floor"]):
         return raw, "樓層請填英數字（例如 1F），最多 10 字。"
-    if len(data["description"]) > 2000 or len(data["equipment"]) > 2000:
+    if not raw["building"] or len(raw["building"]) > 50:
+        return raw, "建築物必填，且不可超過 50 字。"
+    if raw["space_type"] not in SPACE_TYPES:
+        return raw, "空間類型不正確。"
+    if len(raw["description"]) > 2000 or len(raw["equipment"]) > 2000:
         return raw, "說明與設備各不可超過 2000 字。"
+
+    if raw["panorama_url"]:
+        url = raw["panorama_url"]
+        if len(url) > 500 or not (
+            url.startswith("/static/") or url.startswith("https://")
+        ):
+            return raw, "全景圖路徑需以 /static/ 或 https:// 開頭（最多 500 字）。"
 
     if raw["capacity"]:
         if not raw["capacity"].isdigit() or int(raw["capacity"]) > 10000:
@@ -180,7 +223,7 @@ def spaces_list(request: Request, floor: str = "", q: str = ""):
     floor = floor.strip()
     q = q.strip()[:50]
 
-    sql = "SELECT * FROM spaces WHERE TRUE"
+    sql = "SELECT * FROM spaces WHERE is_active = TRUE"
     params = []
     if floor:
         sql += " AND floor = %s"
@@ -194,7 +237,9 @@ def spaces_list(request: Request, floor: str = "", q: str = ""):
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, params)
             spaces = cur.fetchall()
-            cur.execute("SELECT DISTINCT floor FROM spaces ORDER BY floor")
+            cur.execute(
+                "SELECT DISTINCT floor FROM spaces WHERE is_active = TRUE ORDER BY floor"
+            )
             floors = [r["floor"] for r in cur.fetchall()]
 
     plan_url = get_floorplans().get(floor) if floor else None
@@ -209,6 +254,7 @@ def spaces_list(request: Request, floor: str = "", q: str = ""):
             "floor": floor,
             "q": q,
             "plan_url": plan_url,
+            "space_types": SPACE_TYPES,
         },
     )
 
@@ -217,7 +263,10 @@ def spaces_list(request: Request, floor: str = "", q: str = ""):
 def space_detail(request: Request, space_id: int):
     user = get_current_user(request)
     space = get_space(space_id)
-    if not space:
+
+    # 停用的空間只有管理員看得到
+    is_admin = bool(user and user["role"] == "admin")
+    if not space or (not space["is_active"] and not is_admin):
         raise HTTPException(status_code=404, detail="找不到這個空間")
 
     return templates.TemplateResponse(
@@ -226,6 +275,7 @@ def space_detail(request: Request, space_id: int):
         context={
             "user": user,
             "space": space,
+            "space_types": SPACE_TYPES,
             "plan_url": get_floorplans().get(space["floor"]),
         },
     )
@@ -247,6 +297,7 @@ def render_admin_list(request: Request, user, error: str = "", msg: str = ""):
         context={
             "user": user,
             "spaces": spaces,
+            "space_types": SPACE_TYPES,
             "plans": get_floorplans(),
             "csrf_token": get_csrf_token(request),
             "error": error,
@@ -303,6 +354,7 @@ def render_form(request, user, space, error="", is_new=True):
             "error": error,
             "is_new": is_new,
             "action": action,
+            "space_types": SPACE_TYPES,
             "plans": get_floorplans(),
             "csrf_token": get_csrf_token(request),
         },
@@ -321,21 +373,35 @@ def admin_space_new(
     code: str = Form(""),
     name: str = Form(""),
     floor: str = Form(""),
+    building: str = Form("管院"),
+    space_type: str = Form("classroom"),
     capacity: str = Form(""),
     description: str = Form(""),
     equipment: str = Form(""),
     map_x: str = Form(""),
     map_y: str = Form(""),
+    panorama_url: str = Form(""),
+    is_active: str = Form(""),
+    panorama: UploadFile = File(None),
     csrf_token: str = Form(...),
 ):
     user = require_admin(request)
     check_csrf(request, csrf_token)
 
     data, error = parse_space_form(
-        code, name, floor, capacity, description, equipment, map_x, map_y
+        code, name, floor, building, space_type, capacity, description,
+        equipment, map_x, map_y, panorama_url, is_active,
     )
     if error:
         return render_form(request, user, data, error)
+
+    uploaded_url = None
+    if panorama and panorama.filename:
+        try:
+            uploaded_url = PANORAMA_URL_PREFIX + save_image(panorama, PANORAMA_DIR)
+        except ValueError as e:
+            return render_form(request, user, data, str(e))
+        data["panorama_url"] = uploaded_url  # 上傳的檔案優先於手填的路徑
 
     try:
         with get_db_connection() as conn:
@@ -343,17 +409,20 @@ def admin_space_new(
                 cur.execute(
                     """
                     INSERT INTO spaces
-                        (code, name, floor, capacity, description,
-                         equipment, map_x, map_y)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        (code, name, floor, building, space_type, is_active,
+                         capacity, description, equipment, panorama_url,
+                         map_x, map_y)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
-                        data["code"], data["name"], data["floor"], data["capacity"],
-                        data["description"], data["equipment"],
+                        data["code"], data["name"], data["floor"], data["building"],
+                        data["space_type"], data["is_active"], data["capacity"],
+                        data["description"], data["equipment"], data["panorama_url"],
                         data["map_x"], data["map_y"],
                     ),
                 )
     except UniqueViolation:
+        delete_local_panorama(uploaded_url)
         return render_form(request, user, data, "此教室編號已存在。")
 
     return RedirectResponse("/admin/spaces?msg=saved", status_code=303)
@@ -379,11 +448,16 @@ def admin_space_edit(
     code: str = Form(""),
     name: str = Form(""),
     floor: str = Form(""),
+    building: str = Form("管院"),
+    space_type: str = Form("classroom"),
     capacity: str = Form(""),
     description: str = Form(""),
     equipment: str = Form(""),
     map_x: str = Form(""),
     map_y: str = Form(""),
+    panorama_url: str = Form(""),
+    is_active: str = Form(""),
+    panorama: UploadFile = File(None),
     csrf_token: str = Form(...),
 ):
     user = require_admin(request)
@@ -394,11 +468,20 @@ def admin_space_edit(
         raise HTTPException(status_code=404, detail="找不到這個空間")
 
     data, error = parse_space_form(
-        code, name, floor, capacity, description, equipment, map_x, map_y
+        code, name, floor, building, space_type, capacity, description,
+        equipment, map_x, map_y, panorama_url, is_active,
     )
     data["id"] = space_id
     if error:
         return render_form(request, user, data, error, is_new=False)
+
+    uploaded_url = None
+    if panorama and panorama.filename:
+        try:
+            uploaded_url = PANORAMA_URL_PREFIX + save_image(panorama, PANORAMA_DIR)
+        except ValueError as e:
+            return render_form(request, user, data, str(e), is_new=False)
+        data["panorama_url"] = uploaded_url  # 上傳的檔案優先；路徑欄清空 = 移除全景圖
 
     try:
         with get_db_connection() as conn:
@@ -406,19 +489,25 @@ def admin_space_edit(
                 cur.execute(
                     """
                     UPDATE spaces
-                    SET code = %s, name = %s, floor = %s, capacity = %s,
-                        description = %s, equipment = %s,
+                    SET code = %s, name = %s, floor = %s, building = %s,
+                        space_type = %s, is_active = %s, capacity = %s,
+                        description = %s, equipment = %s, panorama_url = %s,
                         map_x = %s, map_y = %s, updated_at = CURRENT_TIMESTAMP
                     WHERE id = %s
                     """,
                     (
-                        data["code"], data["name"], data["floor"], data["capacity"],
-                        data["description"], data["equipment"],
+                        data["code"], data["name"], data["floor"], data["building"],
+                        data["space_type"], data["is_active"], data["capacity"],
+                        data["description"], data["equipment"], data["panorama_url"],
                         data["map_x"], data["map_y"], space_id,
                     ),
                 )
     except UniqueViolation:
+        delete_local_panorama(uploaded_url)
         return render_form(request, user, data, "此教室編號已存在。", is_new=False)
+
+    if existing["panorama_url"] != data["panorama_url"]:
+        delete_local_panorama(existing["panorama_url"])
 
     return RedirectResponse("/admin/spaces?msg=saved", status_code=303)
 
@@ -442,7 +531,9 @@ def admin_space_delete(
                 cur.execute("DELETE FROM spaces WHERE id = %s", (space_id,))
     except ForeignKeyViolation:
         return render_admin_list(
-            request, user, error="此空間已有借用或排課紀錄，無法刪除。"
+            request, user,
+            error="此空間已有借用或排課紀錄，無法刪除。可以改成「停用」，一般使用者就看不到了。",
         )
 
+    delete_local_panorama(existing["panorama_url"])
     return RedirectResponse("/admin/spaces?msg=deleted", status_code=303)

@@ -6,12 +6,22 @@
     <h2 style="margin-top:0;">{{ "新增空間" if is_new else "修改空間" }}</h2>
     {% if error %}<div class="error">{{ error }}</div>{% endif %}
 
-    <form method="post" action="{{ action }}" >
+    <form method="post" action="{{ action }}" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
         <div class="row">
             <div><label>教室編號 *</label><input type="text" name="code" value="{{ space.code or '' }}" maxlength="30" required></div>
             <div><label>名稱 *</label><input type="text" name="name" value="{{ space.name or '' }}" maxlength="100" required></div>
+        </div>
+        <div class="row">
+            <div><label>建築物 *</label><input type="text" name="building" value="{{ space.get('building') or '管院' }}" maxlength="50" required></div>
+            <div><label>空間類型 *</label>
+                <select name="space_type">
+                    {% for key, label in space_types.items() %}
+                    <option value="{{ key }}" {% if (space.get('space_type') or 'classroom') == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
         </div>
         <div class="row">
             <div><label>樓層 *（例如 1F）</label><input type="text" id="floor" name="floor" value="{{ space.floor or '' }}" maxlength="10" required></div>
@@ -23,6 +33,11 @@
         <label>設備</label>
         <textarea name="equipment" rows="3" maxlength="2000">{{ space.equipment or '' }}</textarea>
 
+        <label>360° 全景照片</label>
+        <p class="muted">可上傳等距長方投影的 JPG/PNG（20 MB 以內），或直接填路徑。兩者都有時以上傳的為準；路徑欄清空並儲存＝移除全景圖。</p>
+        <input type="file" name="panorama" accept=".jpg,.jpeg,.png">
+        <input type="text" name="panorama_url" value="{{ space.get('panorama_url') or '' }}" maxlength="500" placeholder="/static/panoramas/xxx.jpg 或 https://..." style="margin-top:8px;">
+
         <label>平面圖位置（在圖上點一下即可設定）</label>
         <p class="muted" id="plan-hint">請先填樓層；該樓層有上傳平面圖才能點選。</p>
         <div class="plan" id="plan-wrap" style="display:none; cursor:crosshair;">
@@ -33,6 +48,11 @@
             <div><label>X（%）</label><input type="text" id="map_x" name="map_x" value="{{ space.map_x if space.map_x is not none else '' }}"></div>
             <div><label>Y（%）</label><input type="text" id="map_y" name="map_y" value="{{ space.map_y if space.map_y is not none else '' }}"></div>
         </div>
+
+        <label style="font-weight:normal; margin-top:18px;">
+            <input type="checkbox" name="is_active" value="1" {% if space.get('is_active', true) %}checked{% endif %}>
+            啟用（取消勾選＝停用，一般使用者就看不到這個空間）
+        </label>
 
         <div style="margin-top:20px;"><button type="submit">儲存</button></div>
     </form>

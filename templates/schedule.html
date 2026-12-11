@@ -2,13 +2,17 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>模組三｜課程排課系統</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
     <style>
-        body { font-family: Arial, sans-serif; background: #f1f5f9; padding: 30px; color: #334155; }
-        .container { max-width: 1200px; margin: auto; }
-        .header { display: flex; justify-content: space-between; align-items: center; }
-        .card { background: white; padding: 22px; margin-top: 20px; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
-        button { background: #527da7; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        body { padding: 0; }
+        .container { max-width: 1240px; margin: 24px auto; padding: 0 20px 40px; }
+        .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+        .header h1 { margin: 0; font-size: 22px; color: #0f172a; }
+        .card { background: white; padding: 22px; margin-top: 20px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); overflow-x: auto; }
+        button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+        button:hover { background: #1d4ed8; }
         button.danger { background: #dc2626; }
         button.success { background: #16a34a; }
         button.warning { background: #d97706; }
@@ -33,12 +37,30 @@
     </style>
 </head>
 <body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="/dashboard" class="brand">
+                <span class="brand-badge">NCNU 管院</span>
+                <span class="brand-title">空間與課程管理系統</span>
+            </a>
+            <nav class="nav-links">
+                <a href="/dashboard" class="nav-link">首頁</a>
+                <a href="/spaces" class="nav-link">空間查詢</a>
+                <a href="/bookings" class="nav-link">預約借用</a>
+                <a href="/schedule" class="nav-link active">志願排課</a>
+                <form method="post" action="/logout" style="margin:0;">
+                    <button type="submit" class="btn btn-outline" style="padding:6px 12px; font-size:13px;">登出</button>
+                </form>
+            </nav>
+        </div>
+    </header>
     <div class="container">
         <div class="header">
-            <h1>模組三｜課程排課系統</h1>
-            <a href="/dashboard"><button>返回系統首頁</button></a>
+            <div>
+                <h1>模組三｜課程排課系統</h1>
+                <div style="font-size:13px; color:#64748b; margin-top:4px;">目前登入：<strong>{{ user.full_name }}</strong>（身分：{{ user.role }}）</div>
+            </div>
         </div>
-        <p>目前登入：<strong>{{ user.full_name }}</strong>（身分：{{ user.role }}）</p>
 
         {% if msg %}
         <div class="alert" {% if '衝突' in msg or '失敗' in msg or '不能' in msg %}style="background:#fee2e2; color:#991b1b; border:1px solid #ef4444;"{% endif %}>{{ msg }}</div>
