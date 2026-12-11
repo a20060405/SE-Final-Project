@@ -33,7 +33,7 @@
             to { opacity: 1; transform: translateY(0); }
         }
         .brand-panel {
-            background: linear-gradient(145deg, #1e3a5f 0%, #2563eb 100%);
+            background: linear-gradient(150deg, #0f172a 0%, #1e293b 65%, #2d3748 100%);
             color: #ffffff;
             padding: 44px 38px;
             display: flex;
@@ -41,25 +41,28 @@
             justify-content: space-between;
             position: relative;
             overflow: hidden;
+            border-right: 1px solid rgba(180, 138, 62, 0.25);
         }
         .brand-panel::before {
             content: "";
             position: absolute;
-            width: 280px;
-            height: 280px;
+            width: 300px;
+            height: 300px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.08);
+            background: radial-gradient(circle, rgba(201, 161, 82, 0.22) 0%, rgba(201, 161, 82, 0) 70%);
             top: -80px;
             right: -70px;
         }
         .school-tag {
             display: inline-block;
-            background: rgba(255, 255, 255, 0.18);
+            background: rgba(201, 161, 82, 0.2);
+            border: 1px solid rgba(201, 161, 82, 0.45);
+            color: #f3dfb3;
             padding: 5px 12px;
             border-radius: 999px;
             font-size: 12px;
             font-weight: 600;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.6px;
         }
         .brand-panel h1 {
             margin: 16px 0 10px;
@@ -153,16 +156,17 @@
             width: 100%;
             margin-top: 24px;
             padding: 13px;
-            background: #2563eb;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
             color: #ffffff;
             border: none;
             border-radius: 10px;
             font-size: 16px;
             font-weight: 600;
             cursor: pointer;
-            transition: background 0.15s, transform 0.1s;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
         }
-        .submit-btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+        .submit-btn:hover { background: linear-gradient(135deg, #334155 0%, #1e293b 100%); transform: translateY(-1px); }
         .divider { border: none; border-top: 1px solid #e2e8f0; margin: 24px 0 18px; }
         .register-button {
             display: block;

@@ -219,7 +219,10 @@
                 {% if selected_space.description %}
                 <div style="margin-top: 4px;">設備說明：{{ selected_space.description }}</div>
                 {% endif %}
-                <div style="margin-top: 4px; color: #527da7;"><strong>顯示週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}</strong></div>
+                <div style="margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                    <span style="color: #b48a3e;"><strong>顯示週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}</strong></span>
+                    <a href="/spaces/{{ selected_space.id }}" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;">查看平面圖與 360° 實景 →</a>
+                </div>
             </div>
         </div>
         {% endif %}
