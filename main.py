@@ -303,18 +303,18 @@ def dashboard(request: Request):
         <link rel="stylesheet" href="/static/css/theme.css">
         <style>
             .hero {{
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-                border: 1px solid rgba(201, 161, 82, 0.35);
+                background: linear-gradient(135deg, #ffffff 0%, #edf5f3 100%);
+                border: 1px solid #d5e3df;
                 border-radius: 18px;
                 padding: 28px 32px;
                 margin-bottom: 24px;
-                color: #ffffff;
+                color: #0f172a;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
                 flex-wrap: wrap;
                 gap: 16px;
-                box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+                box-shadow: 0 8px 26px rgba(15, 23, 42, 0.045);
             }}
             .module-grid {{
                 display: grid;
@@ -338,9 +338,9 @@ def dashboard(request: Request):
             }}
             .module-tag {{
                 display: inline-block;
-                background: #f6efe2;
-                color: #8c6723;
-                border: 1px solid #ead8b3;
+                background: #edf6f4;
+                color: #2f6f62;
+                border: 1px solid #cce3dd;
                 font-size: 12px;
                 font-weight: 700;
                 padding: 4px 10px;
@@ -377,10 +377,10 @@ def dashboard(request: Request):
         <div class="page-container">
             <div class="hero">
                 <div>
-                    <div style="font-size:12px; color:#e5c888; font-weight:700; letter-spacing:0.8px; margin-bottom:6px;">NATIONAL CHI NAN UNIVERSITY｜MANAGEMENT COLLEGE</div>
-                    <h1 style="margin:0; font-size:25px; color:#ffffff;">歡迎回來，{escape(user["full_name"])}</h1>
-                    <div style="margin-top:8px; font-size:14px; color:#cbd5e1;">
-                        目前登入身分：<span class="badge" style="background:rgba(201,161,82,0.22); color:#f3dfb3; border:1px solid rgba(201,161,82,0.45);">{role}</span>
+                    <div style="font-size:12px; color:#2f6f62; font-weight:700; letter-spacing:0.8px; margin-bottom:6px;">NATIONAL CHI NAN UNIVERSITY｜MANAGEMENT COLLEGE</div>
+                    <h1 style="margin:0; font-size:25px; color:#0f172a;">歡迎回來，{escape(user["full_name"])}</h1>
+                    <div style="margin-top:8px; font-size:14px; color:#475569;">
+                        目前登入身分：<span class="badge" style="background:#edf6f4; color:#2f6f62; border:1px solid #cce3dd;">{role}</span>
                     </div>
                 </div>
             </div>
