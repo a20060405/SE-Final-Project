@@ -268,6 +268,9 @@ def dashboard(request: Request):
     role = role_names.get(user["role"], "未知")
 
     admin_card = ""
+    space_admin_button = ""
+    if user["role"] == "admin":
+        space_admin_button = '<a href="/admin/spaces"><button>空間管理</button></a>'
 
     if user["role"] == "admin":
         admin_card = """
@@ -345,6 +348,7 @@ def dashboard(request: Request):
                 <h2>模組一｜管院空間查詢</h2>
                 <p>查詢教室及空間資訊。</p>
 		<a href="/spaces"><button>進入空間查詢</button></a>
+		{space_admin_button}
             </div>
 
             <div class="card">

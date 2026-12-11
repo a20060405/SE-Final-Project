@@ -11,12 +11,15 @@
     </div>
     {% if spaces %}
     <table style="margin-top:16px;">
-        <tr><th>編號</th><th>名稱</th><th>樓層</th><th>平面圖位置</th><th></th></tr>
+        <tr><th>編號</th><th>名稱</th><th>樓層</th><th>類型</th><th>狀態</th><th>全景</th><th>平面圖位置</th><th></th></tr>
         {% for s in spaces %}
         <tr>
             <td><a href="/spaces/{{ s.id }}">{{ s.code }}</a></td>
             <td>{{ s.name }}</td>
             <td>{{ s.floor }}</td>
+            <td>{{ space_types.get(s.space_type, s.space_type) }}</td>
+            <td>{{ "啟用" if s.is_active else "停用" }}</td>
+            <td>{{ "有" if s.panorama_url else "—" }}</td>
             <td>{{ "已設定" if s.map_x is not none else "—" }}</td>
             <td style="white-space:nowrap;">
                 <a class="btn btn-light" href="/admin/spaces/{{ s.id }}/edit">修改</a>
