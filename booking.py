@@ -255,10 +255,10 @@ def bookings_page(
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT id, code, name, building, floor, capacity, space_type, description
+                SELECT id, code, name, building, floor, capacity, space_type, description, map_x, map_y
                 FROM spaces
                 WHERE is_active = TRUE
-                ORDER BY code
+                ORDER BY floor, code
                 """
             )
             spaces = cur.fetchall()
@@ -331,6 +331,19 @@ def bookings_page(
         for idx, d in enumerate(week_info["days"])
     ]
 
+    floorplan_dir = BASE_DIR / "static" / "floorplans"
+    floorplans = {}
+    if floorplan_dir.exists():
+        for p in floorplan_dir.iterdir():
+            if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                floorplans[p.stem] = f"/static/floorplans/{p.name}"
+    ordered_floors = [f for f in ["B1", "1F", "2F", "3F", "4F"] if f in floorplans]
+    active_floor = (
+        selected_space["floor"]
+        if selected_space and selected_space.get("floor") in floorplans
+        else (ordered_floors[0] if ordered_floors else "")
+    )
+
     return templates.TemplateResponse(
         request=request,
         name="bookings.html",
@@ -343,6 +356,9 @@ def bookings_page(
             "week_info": week_info,
             "calendar_days": calendar_days,
             "my_bookings": my_bookings,
+            "floorplans": floorplans,
+            "ordered_floors": ordered_floors,
+            "active_floor": active_floor,
             "today_iso": date.today().isoformat(),
             "msg": msg or "",
             "err": err or "",
