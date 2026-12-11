@@ -1,0 +1,61 @@
+{% extends "space_base.html" %}
+{% block title %}{{ space.name }}{% endblock %}
+{% block head %}
+{% if space.panorama_url %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="card">
+    <p><a href="/spaces?floor={{ space.floor }}">← 回到 {{ space.floor }} 列表</a></p>
+    {% if not space.is_active %}
+    <div class="error" style="margin-top:0;">這個空間目前已停用，只有管理員看得到。</div>
+    {% endif %}
+    <h2 style="margin-top:0;">{{ space.code }}　{{ space.name }}</h2>
+    <p>
+        建築物：{{ space.building }}　｜　樓層：{{ space.floor }}　｜
+        類型：{{ space_types.get(space.space_type, space.space_type) }}　｜
+        容納人數：{{ space.capacity if space.capacity is not none else "—" }}
+    </p>
+    {% if space.description %}
+    <h3>說明</h3>
+    <p style="white-space: pre-line;">{{ space.description }}</p>
+    {% endif %}
+    {% if space.equipment %}
+    <h3>設備</h3>
+    <p style="white-space: pre-line;">{{ space.equipment }}</p>
+    {% endif %}
+    {% if space.is_active %}
+    <p style="margin-top:20px;"><a class="btn" href="/bookings?space_id={{ space.id }}">預約借用此教室</a></p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="margin-top:0;">360° 全景</h3>
+    {% if space.panorama_url %}
+    <div id="panorama" style="width:100%; height:420px; border-radius:8px;"></div>
+    <script>
+        pannellum.viewer("panorama", {
+            type: "equirectangular",
+            panorama: {{ space.panorama_url|tojson }},
+            autoLoad: true
+        });
+    </script>
+    {% else %}
+    <p class="muted">這個空間尚未提供全景照片。</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="margin-top:0;">平面圖位置</h3>
+    {% if plan_url and space.map_x is not none and space.map_y is not none %}
+    <div class="plan">
+        <img src="{{ plan_url }}" alt="{{ space.floor }} 平面圖">
+        <span class="marker current" style="left: {{ space.map_x }}%; top: {{ space.map_y }}%;">{{ space.code }}</span>
+    </div>
+    {% else %}
+    <p class="muted">尚未設定平面圖位置。</p>
+    {% endif %}
+</div>
+{% endblock %}
