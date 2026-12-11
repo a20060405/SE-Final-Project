@@ -1,151 +1,283 @@
-
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登入｜管院空間管理系統</title>
-
+    <title>登入｜國立暨南國際大學管院空間管理系統</title>
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
+        * { box-sizing: border-box; }
         body {
-            font-family: Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", Arial, sans-serif;
+            margin: 0;
+            min-height: 100vh;
             background: #f1f5f9;
             display: flex;
-            justify-content: center;
             align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 24px;
+            justify-content: center;
+            padding: 20px;
+            color: #1e293b;
         }
-
-        .container {
-            background: white;
-            padding: 36px;
-            border-radius: 16px;
+        .auth-shell {
             width: 100%;
-            max-width: 420px;
-            box-shadow: 0 4px 20px #00000010;
+            max-width: 980px;
+            background: #ffffff;
+            border-radius: 22px;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+            animation: fadeUp 0.45s ease-out;
         }
-
-        h1 {
-            text-align: center;
-            color: #334155;
-            font-size: 24px;
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-
-        .subtitle {
-            text-align: center;
-            color: #64748b;
-            margin-bottom: 30px;
+        .brand-panel {
+            background: linear-gradient(145deg, #1e3a5f 0%, #2563eb 100%);
+            color: #ffffff;
+            padding: 44px 38px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
         }
-
-        label {
-            display: block;
-            margin: 16px 0 8px;
-            color: #334155;
+        .brand-panel::before {
+            content: "";
+            position: absolute;
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            top: -80px;
+            right: -70px;
         }
+        .school-tag {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.18);
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .brand-panel h1 {
+            margin: 16px 0 10px;
+            font-size: 28px;
+            line-height: 1.3;
+        }
+        .brand-desc {
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 0 0 24px;
+        }
+        .feature-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .feature-tab {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 7px 13px;
+            border-radius: 999px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .feature-tab.active, .feature-tab:hover {
+            background: #ffffff;
+            color: #1e3a5f;
+            font-weight: 600;
+        }
+        .feature-preview {
+            background: rgba(15, 23, 42, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 14px;
+            padding: 18px;
+            min-height: 118px;
+            transition: opacity 0.2s;
+        }
+        .feature-preview h3 { margin: 0 0 6px; font-size: 16px; }
+        .feature-preview p { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.88); line-height: 1.6; }
+        .guest-link {
+            display: inline-block;
+            margin-top: 22px;
+            color: #ffffff;
+            font-size: 13px;
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.6);
+            padding-bottom: 2px;
+        }
+        .guest-link:hover { border-bottom-color: #ffffff; }
 
+        .form-panel {
+            padding: 44px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .form-panel h2 { margin: 0 0 6px; font-size: 24px; color: #0f172a; }
+        .subtitle { color: #64748b; font-size: 14px; margin: 0 0 24px; }
+        label { display: block; margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: #475569; }
+        .input-wrap { position: relative; }
         input {
             width: 100%;
-            padding: 14px;
+            padding: 12px 14px;
             border: 1px solid #cbd5e1;
-            border-radius: 8px;
+            border-radius: 10px;
             font-size: 15px;
+            transition: border-color 0.15s, box-shadow 0.15s;
         }
-
-        button {
+        input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .toggle-pw {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 4px 6px;
+        }
+        .submit-btn {
             width: 100%;
             margin-top: 24px;
-            padding: 14px;
-            background: #527da7;
-            color: white;
+            padding: 13px;
+            background: #2563eb;
+            color: #ffffff;
             border: none;
-            border-radius: 8px;
+            border-radius: 10px;
             font-size: 16px;
+            font-weight: 600;
             cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
         }
-
-        button:hover {
-            background: #40668d;
-        }
-
-        .divider {
-            border: none;
-            border-top: 1px solid #e2e8f0;
-            margin: 28px 0 20px;
-        }
-
-        .footer {
-            text-align: center;
-            color: #64748b;
-            font-size: 14px;
-        }
-
+        .submit-btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+        .divider { border: none; border-top: 1px solid #e2e8f0; margin: 24px 0 18px; }
         .register-button {
             display: block;
             text-align: center;
             text-decoration: none;
-            border: 1px solid #527da7;
-            color: #527da7;
-            padding: 12px;
-            border-radius: 8px;
-        }
-
-        .register-button:hover {
-            background: #eff6ff;
-        }
-
-        .message {
-            background: #eff6ff;
+            border: 1px solid #cbd5e1;
             color: #334155;
-            padding: 12px;
-            border-radius: 8px;
+            padding: 11px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background 0.15s;
+        }
+        .register-button:hover { background: #f8fafc; border-color: #94a3b8; }
+        .message {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 820px) {
+            .auth-shell { grid-template-columns: 1fr; }
+            .brand-panel { padding: 28px 24px; }
+            .form-panel { padding: 30px 24px; }
         }
     </style>
 </head>
-
 <body>
-    <div class="container">
+<div class="auth-shell">
+    <div class="brand-panel">
+        <div>
+            <span class="school-tag">國立暨南國際大學｜管理學院</span>
+            <h1>管院空間與課程<br>整合管理系統</h1>
+            <p class="brand-desc">一站式整合教室空間查詢、設備預約借用與學期志願排課，讓院內資源運用更透明高效。</p>
 
-        <h1>管院空間管理系統</h1>
-        <p class="subtitle">歡迎登入</p>
+            <div class="feature-tabs">
+                <button type="button" class="feature-tab active" onclick="showFeature(0, this)">空間查詢</button>
+                <button type="button" class="feature-tab" onclick="showFeature(1, this)">預約借用</button>
+                <button type="button" class="feature-tab" onclick="showFeature(2, this)">志願排課</button>
+            </div>
+            <div class="feature-preview" id="featureBox">
+                <h3>📍 空間查詢與 360° 導覽</h3>
+                <p>免登入即可瀏覽各樓層教室容納人數、設備清單、平面圖座標位置與 360° 全景實景。</p>
+            </div>
+        </div>
+        <div>
+            <a href="/spaces" class="guest-link">→ 免登入直接瀏覽管院教室空間</a>
+        </div>
+    </div>
+
+    <div class="form-panel">
+        <h2>帳號登入</h2>
+        <p class="subtitle">請輸入您的系統帳號與密碼</p>
 
         {% if message %}
-        <p class="message">{{ message }}</p>
+        <div class="message">{{ message }}</div>
         {% endif %}
 
         <form method="post" action="/login">
+            <label for="username">帳號</label>
+            <input type="text" id="username" name="username" placeholder="請輸入帳號" autocomplete="username" required>
 
-            <label>帳號</label>
-            <input type="text"
-                   name="username"
-                   placeholder="請輸入帳號"
-                   autocomplete="username"
-                   required>
+            <label for="password">密碼</label>
+            <div class="input-wrap">
+                <input type="password" id="password" name="password" placeholder="請輸入密碼" autocomplete="current-password" required>
+                <button type="button" class="toggle-pw" onclick="togglePw('password', this)">顯示</button>
+            </div>
 
-            <label>密碼</label>
-            <input type="password"
-                   name="password"
-                   placeholder="請輸入密碼"
-                   autocomplete="current-password"
-                   required>
-
-            <button type="submit">登入</button>
-
+            <button type="submit" class="submit-btn">立即登入</button>
         </form>
 
         <hr class="divider">
-
-        <p class="footer">還沒有帳號？</p>
-
-        <a href="/register" class="register-button">
-            註冊帳號
-        </a>
-
+        <div style="text-align:center; color:#64748b; font-size:13px; margin-bottom:10px;">還沒有系統帳號？</div>
+        <a href="/register" class="register-button">註冊新帳號</a>
     </div>
+</div>
+
+<script>
+const features = [
+    {
+        title: "📍 空間查詢與 360° 導覽",
+        desc: "免登入即可瀏覽各樓層教室容納人數、設備清單、平面圖座標位置與 360° 全景實景。"
+    },
+    {
+        title: "📅 空間／物品預約借用",
+        desc: "以週日曆檢視教室空檔，支援多項器材（鑰匙、簡報筆、筆電）同時申請與即時衝突檢查。"
+    },
+    {
+        title: "🗓️ 志願排課與衝突偵測",
+        desc: "教師登記志願排課時段，管理員支援週課表拖曳調整、課程指派與借用衝突自動警示。"
+    }
+];
+function showFeature(idx, btn) {
+    document.querySelectorAll(".feature-tab").forEach(el => el.classList.remove("active"));
+    btn.classList.add("active");
+    const box = document.getElementById("featureBox");
+    box.style.opacity = 0.4;
+    setTimeout(() => {
+        box.innerHTML = `<h3>${features[idx].title}</h3><p>${features[idx].desc}</p>`;
+        box.style.opacity = 1;
+    }, 120);
+}
+function togglePw(id, btn) {
+    const inp = document.getElementById(id);
+    if (inp.type === "password") {
+        inp.type = "text";
+        btn.textContent = "隱藏";
+    } else {
+        inp.type = "password";
+        btn.textContent = "顯示";
+    }
+}
+</script>
 </body>
 </html>

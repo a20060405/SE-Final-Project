@@ -252,13 +252,16 @@
                         尚無預約
                     </div>
                 {% endif %}
+                <div style="margin-top: 8px; text-align: center;">
+                    <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; width: 100%;" onclick="quickBook('{{ day.date }}')">+ 預約這天</button>
+                </div>
             </div>
             {% endfor %}
         </div>
     </div>
 
     <!-- 新增預約申請 -->
-    <div class="card">
+    <div class="card" id="booking-form-card">
         <h2>新增預約申請</h2>
         <form method="post" action="/bookings/create">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -358,5 +361,29 @@
         </div>
     </div>
 </div>
+<script>
+function quickBook(dateStr) {
+    const dateInput = document.getElementById("booking_date");
+    const formCard = document.getElementById("booking-form-card");
+    if (dateInput) dateInput.value = dateStr;
+    if (formCard) {
+        formCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        formCard.style.boxShadow = "0 0 0 3px #3b82f6";
+        setTimeout(() => { formCard.style.boxShadow = ""; }, 1200);
+    }
+}
+document.querySelectorAll('.item-option input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', function() {
+        const box = this.closest('.item-option');
+        if (this.checked) {
+            box.style.borderColor = '#2563eb';
+            box.style.background = '#eff6ff';
+        } else {
+            box.style.borderColor = '#e2e8f0';
+            box.style.background = '#f8fafc';
+        }
+    });
+});
+</script>
 </body>
 </html>
