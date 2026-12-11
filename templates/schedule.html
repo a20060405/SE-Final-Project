@@ -18,9 +18,9 @@
         input, select { padding: 6px; margin: 2px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 13px; }
         .alert { background: #fef08a; padding: 12px; border-radius: 8px; margin-top: 15px; color: #854d0e; font-weight: bold; }
         .conflict-box { background: #fee2e2; border: 1px solid #ef4444; color: #991b1b; padding: 15px; border-radius: 8px; margin-top: 15px; }
-        .calendar-table th { text-align: center; width: 18%; }
+        .calendar-table th { text-align: center; width: 17%; }
         .calendar-table td { height: 52px; vertical-align: top; background: #ffffff; transition: background 0.2s; }
-        .calendar-table td.period-col { width: 10%; text-align: center; font-weight: bold; background: #f8fafc; vertical-align: middle; }
+        .calendar-table td.period-col { width: 15%; text-align: center; font-weight: bold; background: #f8fafc; vertical-align: middle; font-size: 13px; }
         .calendar-table td.drag-over { background: #dbeafe; border: 2px dashed #2563eb; }
         .course-block { background: #e0f2fe; border-left: 4px solid #0284c7; padding: 6px 8px; margin-bottom: 4px; border-radius: 4px; font-size: 12px; line-height: 1.4; }
         .course-block.pending { background: #fef3c7; border-left-color: #d97706; }
@@ -41,7 +41,7 @@
         <p>目前登入：<strong>{{ user.full_name }}</strong>（身分：{{ user.role }}）</p>
 
         {% if msg %}
-        <div class="alert">{{ msg }}</div>
+        <div class="alert" {% if '衝突' in msg or '失敗' in msg or '不能' in msg %}style="background:#fee2e2; color:#991b1b; border:1px solid #ef4444;"{% endif %}>{{ msg }}</div>
         {% endif %}
 
         {% if user.role == 'admin' and conflicts %}
@@ -51,9 +51,9 @@
                 {% for cf in conflicts %}
                 <li>
                     <strong>[{{ cf.reason }}]</strong> 星期{{ cf.course1.day_of_week }}：
-                    「{{ cf.course1.course_code }} {{ cf.course1.course_name }}（{{ cf.course1.teacher_name }}，第{{ cf.course1.start_period }}~{{ cf.course1.end_period }}節）」
+                    「{{ cf.course1.course_code }} {{ cf.course1.course_name }}（{{ cf.course1.teacher_name }}，{{ period_labels[cf.course1.start_period][:1] }}~{{ period_labels[cf.course1.end_period][:1] }}節）」
                     與
-                    「{{ cf.course2.course_code }} {{ cf.course2.course_name }}（{{ cf.course2.teacher_name }}，第{{ cf.course2.start_period }}~{{ cf.course2.end_period }}節）」衝突！
+                    「{{ cf.course2.course_code }} {{ cf.course2.course_name }}（{{ cf.course2.teacher_name }}，{{ period_labels[cf.course2.start_period][:1] }}~{{ period_labels[cf.course2.end_period][:1] }}節）」衝突！
                 </li>
                 {% endfor %}
             </ul>
@@ -65,7 +65,7 @@
             <table class="grid-table calendar-table">
                 <thead>
                     <tr>
-                        <th style="width:10%;">節次</th>
+                        <th style="width:15%;">節次 / 時間</th>
                         <th>星期一</th>
                         <th>星期二</th>
                         <th>星期三</th>
@@ -74,18 +74,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for period in range(1, 15) %}
+                    {% for period in range(1, 16) %}
                     <tr>
-                        <td class="period-col">第 {{ period }} 節</td>
+                        <td class="period-col">{{ period_labels[period] }}</td>
                         {% for day in range(1, 6) %}
                         <td class="drop-zone" data-day="{{ day }}" data-period="{{ period }}">
-                            {% for c in all_courses %}
+                            {% for c in calendar_courses %}
                                 {% if c.day_of_week == day and c.start_period <= period <= c.end_period %}
                                     {% if period == c.start_period %}
                                     <div class="course-block {% if c.status == 'pending' %}pending{% endif %} {% if user.role == 'admin' %}draggable{% endif %}"
                                          {% if user.role == 'admin' %}draggable="true" data-course-id="{{ c.id }}"{% endif %}>
                                         <strong>{{ c.course_code }} {{ c.course_name }}</strong><br>
-                                        教師：{{ c.teacher_name }}（第{{ c.start_period }}~{{ c.end_period }}節）<br>
+                                        教師：{{ c.teacher_name }}（{{ period_labels[c.start_period][:1] }}~{{ period_labels[c.end_period][:1] }}節）<br>
                                         教室：{{ c.assigned_room or c.preferred_room or '未指定' }}
                                         {% if c.status == 'pending' %}(待審核){% endif %}
                                     </div>
@@ -101,7 +101,7 @@
                 </tbody>
             </table>
         </div>
-                {% if user.role == 'teacher' %}
+        {% if user.role == 'teacher' %}
         <div class="card">
             <h2>教師專區｜登記排課時段與希望教室</h2>
             <form method="post" action="/schedule/courses/add">
@@ -112,7 +112,16 @@
                     <option value="required">必修</option>
                     <option value="elective">選修</option>
                 </select>
+                {% if spaces %}
+                <select name="preferred_room" required>
+                    <option value="">-- 選擇希望教室 --</option>
+                    {% for s in spaces %}
+                    <option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                {% else %}
                 <input type="text" name="preferred_room" placeholder="希望的教室 (例: 管201)" style="width:150px;" required>
+                {% endif %}
                 <select name="day_of_week">
                     <option value="1">星期一</option>
                     <option value="2">星期二</option>
@@ -120,8 +129,17 @@
                     <option value="4">星期四</option>
                     <option value="5">星期五</option>
                 </select>
-                第 <input type="number" name="start_period" min="1" max="14" value="2" style="width:45px;" required>
-                至 <input type="number" name="end_period" min="1" max="14" value="4" style="width:45px;" required> 節
+                <select name="start_period">
+                    {% for p, label in period_labels.items() %}
+                    <option value="{{ p }}" {% if p == 2 %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                至
+                <select name="end_period">
+                    {% for p, label in period_labels.items() %}
+                    <option value="{{ p }}" {% if p == 4 %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
                 <button type="submit">新增排課登記</button>
             </form>
 
@@ -152,7 +170,18 @@
                                     <option value="elective" {% if c.required_type == 'elective' %}selected{% endif %}>選修</option>
                                 </select>
                             </td>
-                            <td><input type="text" name="preferred_room" value="{{ c.preferred_room }}" style="width:90px;"></td>
+                            <td>
+                                {% if spaces %}
+                                <select name="preferred_room">
+                                    <option value="">未指定</option>
+                                    {% for s in spaces %}
+                                    <option value="{{ s.code }}" {% if c.preferred_room == s.code %}selected{% endif %}>{{ s.code }} {{ s.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <input type="text" name="preferred_room" value="{{ c.preferred_room }}" style="width:90px;">
+                                {% endif %}
+                            </td>
                             <td>{{ c.assigned_room or '-' }}</td>
                             <td>
                                 <select name="day_of_week">
@@ -160,8 +189,16 @@
                                     <option value="{{ d }}" {% if c.day_of_week == d %}selected{% endif %}>星期{{ d }}</option>
                                     {% endfor %}
                                 </select>
-                                <input type="number" name="start_period" value="{{ c.start_period }}" min="1" max="14" style="width:40px;">~
-                                <input type="number" name="end_period" value="{{ c.end_period }}" min="1" max="14" style="width:40px;">
+                                <select name="start_period">
+                                    {% for p, label in period_labels.items() %}
+                                    <option value="{{ p }}" {% if c.start_period == p %}selected{% endif %}>{{ label[:1] }}</option>
+                                    {% endfor %}
+                                </select>~
+                                <select name="end_period">
+                                    {% for p, label in period_labels.items() %}
+                                    <option value="{{ p }}" {% if c.end_period == p %}selected{% endif %}>{{ label[:1] }}</option>
+                                    {% endfor %}
+                                </select>
                             </td>
                             <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
                             <td>
@@ -177,7 +214,7 @@
             </table>
         </div>
         {% endif %}
-                {% if user.role == 'admin' %}
+        {% if user.role == 'admin' %}
         <div class="card">
             <h2>管理員專區｜新增課程並指派教師</h2>
             <form method="post" action="/schedule/courses/add">
@@ -194,7 +231,16 @@
                     <option value="required">必修</option>
                     <option value="elective">選修</option>
                 </select>
+                {% if spaces %}
+                <select name="assigned_room" required>
+                    <option value="">-- 選擇排定教室 --</option>
+                    {% for s in spaces %}
+                    <option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                {% else %}
                 <input type="text" name="assigned_room" placeholder="排定教室" style="width:100px;" required>
+                {% endif %}
                 <select name="day_of_week">
                     <option value="1">星期一</option>
                     <option value="2">星期二</option>
@@ -202,8 +248,17 @@
                     <option value="4">星期四</option>
                     <option value="5">星期五</option>
                 </select>
-                第 <input type="number" name="start_period" min="1" max="14" value="2" style="width:45px;" required>
-                至 <input type="number" name="end_period" min="1" max="14" value="4" style="width:45px;" required> 節
+                <select name="start_period">
+                    {% for p, label in period_labels.items() %}
+                    <option value="{{ p }}" {% if p == 2 %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                至
+                <select name="end_period">
+                    {% for p, label in period_labels.items() %}
+                    <option value="{{ p }}" {% if p == 4 %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
                 <button type="submit" class="success">新增並指派</button>
             </form>
 
@@ -243,15 +298,35 @@
                                 </select>
                             </td>
                             <td><input type="text" name="preferred_room" value="{{ c.preferred_room }}" style="width:75px;"></td>
-                            <td><input type="text" name="assigned_room" value="{{ c.assigned_room or c.preferred_room }}" style="width:75px;"></td>
+                            <td>
+                                {% set current_room = c.assigned_room or c.preferred_room %}
+                                {% if spaces %}
+                                <select name="assigned_room">
+                                    <option value="">未指定</option>
+                                    {% for s in spaces %}
+                                    <option value="{{ s.code }}" {% if current_room == s.code %}selected{% endif %}>{{ s.code }} {{ s.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <input type="text" name="assigned_room" value="{{ current_room }}" style="width:75px;">
+                                {% endif %}
+                            </td>
                             <td>
                                 <select name="day_of_week">
                                     {% for d in range(1, 6) %}
                                     <option value="{{ d }}" {% if c.day_of_week == d %}selected{% endif %}>週{{ d }}</option>
                                     {% endfor %}
                                 </select>
-                                <input type="number" name="start_period" value="{{ c.start_period }}" min="1" max="14" style="width:38px;">~
-                                <input type="number" name="end_period" value="{{ c.end_period }}" min="1" max="14" style="width:38px;">
+                                <select name="start_period">
+                                    {% for p, label in period_labels.items() %}
+                                    <option value="{{ p }}" {% if c.start_period == p %}selected{% endif %}>{{ label[:1] }}</option>
+                                    {% endfor %}
+                                </select>~
+                                <select name="end_period">
+                                    {% for p, label in period_labels.items() %}
+                                    <option value="{{ p }}" {% if c.end_period == p %}selected{% endif %}>{{ label[:1] }}</option>
+                                    {% endfor %}
+                                </select>
                             </td>
                             <td>
                                 <select name="status">
@@ -276,7 +351,7 @@
     </div>
 
     {% if user.role == 'admin' %}
-    <img src="x" style="display:none;" onerror="
+    <script>
         let draggedCourseId = null;
         document.querySelectorAll('.course-block.draggable').forEach(block => {
             block.addEventListener('dragstart', function(e) {
@@ -315,7 +390,7 @@
                 });
             });
         });
-    ">
+    </script>
     {% endif %}
 </body>
 </html>
