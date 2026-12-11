@@ -15,6 +15,8 @@ from dotenv import load_dotenv
 from markupsafe import escape
 
 from database import get_db_connection
+from fastapi.staticfiles import StaticFiles
+from spaces import router as spaces_router
 from auth import hash_password, verify_password
 from booking import router as booking_router
 
@@ -38,6 +40,8 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 templates = Jinja2Templates(
     directory=str(BASE_DIR / "templates")
 )
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.include_router(spaces_router)
 
 
 # ==========================
@@ -346,6 +350,7 @@ def dashboard(request: Request):
             <div class="card">
                 <h2>模組一｜管院空間查詢</h2>
                 <p>查詢教室及空間資訊。</p>
+		<a href="/spaces"><button>進入空間查詢</button></a>
             </div>
 
             <div class="card">
