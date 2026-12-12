@@ -173,11 +173,13 @@
         .vector-map {
             position: relative;
             width: 100%;
-            min-width: 780px;
+            max-width: 720px;
+            min-width: 620px;
+            margin: auto;
             aspect-ratio: 16 / 9;
             background: #f8faf9;
             border: 1px solid #e2e8e5;
-            border-radius: 14px;
+            border-radius: 12px;
             overflow: hidden;
         }
         .map-block {
@@ -299,7 +301,7 @@
     {% macro room_tile(code, label, kind, left, top, width, height, extra_cls='') %}
         {% set sp = space_by_code.get(code) %}
         {% if sp %}
-        <a href="/bookings?space_id={{ sp.id }}&week={{ week_info.monday.isoformat() }}"
+        <a href="/bookings?space_id={{ sp.id }}&week={{ week_info.monday.isoformat() }}&step=2#calendar-section"
            title="{{ sp.name }}（{{ sp.capacity }}人）｜點擊查看可預約時段"
            class="map-block map-room type-{{ kind }} {{ extra_cls }} {% if selected_space and sp.id == selected_space.id %}selected{% endif %}"
            style="left:{{ left }}%; top:{{ top }}%; width:{{ width }}%; height:{{ height }}%;">
@@ -490,7 +492,13 @@
     </div>
 
     <!-- 教室選擇與每週借用日曆 -->
-    <div class="card">
+    <div class="card" id="calendar-section">
+        {% if selected_space %}
+        <div style="background:#edf6f4; border:1px solid #cce3dd; color:#23554b; padding:10px 14px; border-radius:10px; font-size:13px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span><strong>步驟 2｜檢視可預約時段：</strong>目前已選 <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>，請確認空檔後點擊任一天的「+ 預約這天」</span>
+            <a href="#booking-form-card" class="btn" style="padding:5px 12px; font-size:12px;">直接填寫預約表單 ↓</a>
+        </div>
+        {% endif %}
         <div class="toolbar">
             <form method="get" action="/bookings" class="space-selector">
                 <label for="space_id"><strong>選擇空間／教室：</strong></label>
@@ -670,6 +678,17 @@
     </div>
 </div>
 <script>
+window.addEventListener('DOMContentLoaded', function() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('step') === '2') {
+        const cal = document.getElementById('calendar-section');
+        if (cal) {
+            cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            cal.style.boxShadow = '0 0 0 3px rgba(47, 111, 98, 0.28)';
+            setTimeout(() => { cal.style.boxShadow = ''; }, 1400);
+        }
+    }
+});
 function switchFloor(floor, btn) {
     document.querySelectorAll('.floor-tab').forEach(el => el.classList.remove('active'));
     btn.classList.add('active');
