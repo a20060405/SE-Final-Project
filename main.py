@@ -273,16 +273,46 @@ def dashboard(request: Request):
 
     role = role_names.get(user["role"], "未知")
 
+    space_count = 0
+    my_booking_count = 0
+    pending_count = 0
+    course_count = 0
+    pending_users_count = 0
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT COUNT(*) AS cnt FROM spaces WHERE is_active = TRUE")
+            space_count = cur.fetchone()["cnt"]
+
+            cur.execute("SELECT COUNT(*) AS cnt FROM bookings WHERE user_id = %s", (user["id"],))
+            my_booking_count = cur.fetchone()["cnt"]
+
+            if user["role"] == "admin":
+                cur.execute("SELECT COUNT(*) AS cnt FROM bookings WHERE status = 'pending'")
+                pending_count = cur.fetchone()["cnt"]
+                cur.execute("SELECT COUNT(*) AS cnt FROM users WHERE status = 'pending'")
+                pending_users_count = cur.fetchone()["cnt"]
+            else:
+                cur.execute("SELECT COUNT(*) AS cnt FROM bookings WHERE user_id = %s AND status = 'pending'", (user["id"],))
+                pending_count = cur.fetchone()["cnt"]
+
+            cur.execute("SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'courses') AS ok")
+            if cur.fetchone()["ok"]:
+                cur.execute("SELECT COUNT(*) AS cnt FROM courses WHERE status != 'rejected'")
+                course_count = cur.fetchone()["cnt"]
+
     admin_card = ""
 
     if user["role"] == "admin":
-        admin_card = """
-        <div class="card" style="border-left: 4px solid #2563eb;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        admin_card = f"""
+        <div class="card admin-banner" style="border-left: 4px solid #2f6f62; animation: fadeUp 0.45s ease-out;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
                 <div>
-                    <span class="badge badge-borrowed" style="margin-bottom:6px;">管理員專區</span>
+                    <span class="badge" style="background:#edf6f4; color:#2f6f62; border:1px solid #cce3dd; margin-bottom:6px;">管理員專區</span>
                     <h2 style="margin:4px 0;">系統管理與審核中心</h2>
-                    <p style="margin:0; color:#64748b; font-size:14px;">快速前往帳號審核、教室空間維護與預約借用審核。</p>
+                    <p style="margin:0; color:#64748b; font-size:14px;">
+                        目前待審核帳號 <strong>{pending_users_count}</strong> 筆 ｜ 待審核預約申請 <strong>{pending_count}</strong> 筆
+                    </p>
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:10px;">
                     <a href="/admin/users" class="btn">帳號審核管理</a>
@@ -293,6 +323,8 @@ def dashboard(request: Request):
         </div>
         """
 
+    pending_label = "全院待審核預約" if user["role"] == "admin" else "我的待審核預約"
+
     return f"""
     <!DOCTYPE html>
     <html lang="zh-TW">
@@ -302,39 +334,114 @@ def dashboard(request: Request):
         <title>系統首頁｜管院空間管理系統</title>
         <link rel="stylesheet" href="/static/css/theme.css">
         <style>
+            @keyframes fadeUp {{
+                from {{ opacity: 0; transform: translateY(16px); }}
+                to {{ opacity: 1; transform: translateY(0); }}
+            }}
+            @keyframes floatSlow {{
+                0%, 100% {{ transform: translateY(0px); }}
+                50% {{ transform: translateY(-7px); }}
+            }}
             .hero {{
-                background: linear-gradient(135deg, #ffffff 0%, #edf5f3 100%);
+                background: linear-gradient(135deg, #ffffff 0%, #edf6f4 60%, #e5f0f3 100%);
                 border: 1px solid #d5e3df;
-                border-radius: 18px;
-                padding: 28px 32px;
+                border-radius: 20px;
+                padding: 30px 34px;
                 margin-bottom: 24px;
                 color: #0f172a;
-                display: flex;
-                justify-content: space-between;
+                display: grid;
+                grid-template-columns: 1.35fr 1fr;
                 align-items: center;
-                flex-wrap: wrap;
-                gap: 16px;
-                box-shadow: 0 8px 26px rgba(15, 23, 42, 0.045);
+                gap: 24px;
+                box-shadow: 0 10px 30px rgba(15, 23, 42, 0.045);
+                animation: fadeUp 0.4s ease-out;
+            }}
+            .hero-stats {{
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 10px;
+                margin-top: 20px;
+            }}
+            .hero-stat {{
+                background: rgba(255, 255, 255, 0.86);
+                border: 1px solid #d9e6e2;
+                border-radius: 12px;
+                padding: 11px 12px;
+                transition: transform 0.2s, box-shadow 0.2s;
+            }}
+            .hero-stat:hover {{
+                transform: translateY(-2px);
+                box-shadow: 0 6px 14px rgba(47, 111, 98, 0.08);
+            }}
+            .hero-stat-num {{
+                font-size: 21px;
+                font-weight: 800;
+                color: #2f6f62;
+                line-height: 1.2;
+            }}
+            .hero-stat-label {{
+                font-size: 11px;
+                color: #64748b;
+                margin-top: 3px;
+            }}
+            .hero-art {{
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }}
+            .hero-svg {{
+                width: 100%;
+                max-width: 310px;
+                animation: floatSlow 4.5s ease-in-out infinite;
+                filter: drop-shadow(0 12px 24px rgba(47, 111, 98, 0.12));
             }}
             .module-grid {{
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-                gap: 20px;
+                gap: 22px;
             }}
             .module-card {{
                 background: #ffffff;
-                border: 1px solid #e2e8f0;
-                border-radius: 14px;
-                padding: 24px;
-                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+                border: 1px solid #e2e8e5;
+                border-radius: 18px;
+                overflow: hidden;
+                box-shadow: 0 8px 24px rgba(15, 23, 42, 0.045);
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                transition: transform 0.15s, box-shadow 0.15s;
+                transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+                animation: fadeUp 0.5s ease-out both;
             }}
+            .module-card:nth-child(1) {{ animation-delay: 0.06s; }}
+            .module-card:nth-child(2) {{ animation-delay: 0.15s; }}
+            .module-card:nth-child(3) {{ animation-delay: 0.24s; }}
             .module-card:hover {{
-                transform: translateY(-2px);
-                box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+                transform: translateY(-6px);
+                border-color: #9ec9bf;
+                box-shadow: 0 16px 34px rgba(47, 111, 98, 0.12);
+            }}
+            .module-banner {{
+                height: 126px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                border-bottom: 1px solid #eef2f1;
+            }}
+            .module-banner svg {{
+                width: 100%;
+                height: 100%;
+                transition: transform 0.35s ease;
+            }}
+            .module-card:hover .module-banner svg {{
+                transform: scale(1.05);
+            }}
+            .module-body {{
+                padding: 22px 24px 24px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                flex: 1;
             }}
             .module-tag {{
                 display: inline-block;
@@ -352,6 +459,19 @@ def dashboard(request: Request):
                 font-size: 14px;
                 margin: 8px 0 20px;
                 line-height: 1.6;
+            }}
+            .btn-arrow::after {{
+                content: " →";
+                display: inline-block;
+                transition: transform 0.2s ease;
+            }}
+            .module-card:hover .btn-arrow::after {{
+                transform: translateX(4px);
+            }}
+            @media (max-width: 860px) {{
+                .hero {{ grid-template-columns: 1fr; padding: 24px; }}
+                .hero-stats {{ grid-template-columns: repeat(2, 1fr); }}
+                .hero-art {{ display: none; }}
             }}
         </style>
     </head>
@@ -378,10 +498,47 @@ def dashboard(request: Request):
             <div class="hero">
                 <div>
                     <div style="font-size:12px; color:#2f6f62; font-weight:700; letter-spacing:0.8px; margin-bottom:6px;">NATIONAL CHI NAN UNIVERSITY｜MANAGEMENT COLLEGE</div>
-                    <h1 style="margin:0; font-size:25px; color:#0f172a;">歡迎回來，{escape(user["full_name"])}</h1>
+                    <h1 style="margin:0; font-size:26px; color:#0f172a;">歡迎回來，{escape(user["full_name"])}</h1>
                     <div style="margin-top:8px; font-size:14px; color:#475569;">
                         目前登入身分：<span class="badge" style="background:#edf6f4; color:#2f6f62; border:1px solid #cce3dd;">{role}</span>
                     </div>
+
+                    <div class="hero-stats">
+                        <div class="hero-stat">
+                            <div class="hero-stat-num">{space_count}</div>
+                            <div class="hero-stat-label">開放教室空間</div>
+                        </div>
+                        <div class="hero-stat">
+                            <div class="hero-stat-num">{my_booking_count}</div>
+                            <div class="hero-stat-label">我的預約紀錄</div>
+                        </div>
+                        <div class="hero-stat">
+                            <div class="hero-stat-num">{pending_count}</div>
+                            <div class="hero-stat-label">{pending_label}</div>
+                        </div>
+                        <div class="hero-stat">
+                            <div class="hero-stat-num">{course_count}</div>
+                            <div class="hero-stat-label">已登記排課數</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-art">
+                    <svg class="hero-svg" viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="20" y="24" width="280" height="172" rx="18" fill="#ffffff" stroke="#d5e3df" stroke-width="2"/>
+                        <rect x="38" y="44" width="110" height="62" rx="10" fill="#edf6f4" stroke="#b6dfd5"/>
+                        <rect x="50" y="58" width="54" height="10" rx="5" fill="#2f6f62"/>
+                        <rect x="50" y="76" width="84" height="8" rx="4" fill="#9ec9bf"/>
+                        <rect x="162" y="44" width="120" height="62" rx="10" fill="#e8f1fb" stroke="#bfdbfe"/>
+                        <circle cx="192" cy="75" r="16" fill="#3b82f6" opacity="0.2"/>
+                        <circle cx="192" cy="75" r="8" fill="#2563eb"/>
+                        <rect x="218" y="65" width="48" height="8" rx="4" fill="#1e3a8a" opacity="0.7"/>
+                        <rect x="218" y="79" width="36" height="7" rx="3.5" fill="#64748b" opacity="0.5"/>
+                        <rect x="38" y="120" width="244" height="54" rx="10" fill="#f8faf9" stroke="#e2e8e5"/>
+                        <rect x="52" y="135" width="60" height="24" rx="6" fill="#2f6f62"/>
+                        <rect x="122" y="135" width="68" height="24" rx="6" fill="#f8f1e5" stroke="#ead8b8"/>
+                        <rect x="200" y="135" width="68" height="24" rx="6" fill="#e0e7ff"/>
+                    </svg>
                 </div>
             </div>
 
@@ -389,37 +546,75 @@ def dashboard(request: Request):
 
             <div class="module-grid">
                 <div class="module-card">
-                    <div>
-                        <span class="module-tag">模組一</span>
-                        <h2 style="margin:0; font-size:19px;">管院空間查詢</h2>
-                        <p class="module-desc">瀏覽各樓層教室資訊、容納人數、設備說明、平面圖位置標示與 360° 全景檢視。</p>
+                    <div class="module-banner" style="background: linear-gradient(135deg, #eef6ff 0%, #e0edff 100%);">
+                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.5"/>
+                            <rect x="54" y="34" width="86" height="62" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+                            <circle cx="97" cy="60" r="12" fill="#2563eb"/>
+                            <circle cx="97" cy="60" r="5" fill="#ffffff"/>
+                            <rect x="158" y="38" width="140" height="12" rx="6" fill="#1e3a8a" opacity="0.8"/>
+                            <rect x="158" y="60" width="110" height="9" rx="4.5" fill="#64748b" opacity="0.45"/>
+                            <rect x="158" y="78" width="76" height="14" rx="7" fill="#dbeafe"/>
+                        </svg>
                     </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <a href="/spaces" class="btn">進入空間查詢</a>
-                        {'''<a href="/admin/spaces" class="btn btn-outline">空間管理</a>''' if user["role"] == "admin" else ""}
+                    <div class="module-body">
+                        <div>
+                            <span class="module-tag">模組一</span>
+                            <h2 style="margin:0; font-size:19px;">管院空間查詢</h2>
+                            <p class="module-desc">瀏覽各樓層教室資訊、容納人數、設備說明、平面圖位置標示與 360° 全景檢視。</p>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <a href="/spaces" class="btn btn-arrow">進入空間查詢</a>
+                            {'''<a href="/admin/spaces" class="btn btn-outline">空間管理</a>''' if user["role"] == "admin" else ""}
+                        </div>
                     </div>
                 </div>
 
                 <div class="module-card">
-                    <div>
-                        <span class="module-tag">模組二</span>
-                        <h2 style="margin:0; font-size:19px;">空間／物品預約借用</h2>
-                        <p class="module-desc">查看教室每週借用日曆、線上申請借用空間與多項器材設備，並追蹤審核與領用狀態。</p>
+                    <div class="module-banner" style="background: linear-gradient(135deg, #edf6f4 0%, #dcf0eb 100%);">
+                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#b6dfd5" stroke-width="1.5"/>
+                            <rect x="54" y="34" width="44" height="62" rx="6" fill="#edf6f4" stroke="#9ec9bf"/>
+                            <rect x="106" y="34" width="44" height="62" rx="6" fill="#2f6f62"/>
+                            <rect x="158" y="34" width="44" height="62" rx="6" fill="#edf6f4" stroke="#9ec9bf"/>
+                            <rect x="214" y="38" width="90" height="12" rx="6" fill="#2f6f62"/>
+                            <rect x="214" y="60" width="72" height="9" rx="4.5" fill="#64748b" opacity="0.45"/>
+                            <rect x="214" y="78" width="58" height="14" rx="7" fill="#dcfce7"/>
+                        </svg>
                     </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <a href="/bookings" class="btn">進入預約借用</a>
-                        {'''<a href="/admin/bookings" class="btn btn-outline">預約管理</a>''' if user["role"] == "admin" else ""}
+                    <div class="module-body">
+                        <div>
+                            <span class="module-tag">模組二</span>
+                            <h2 style="margin:0; font-size:19px;">空間／物品預約借用</h2>
+                            <p class="module-desc">向量平面圖直覺選教室、每週日曆檢視空檔、多項器材同時借用與即時衝突檢查。</p>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <a href="/bookings" class="btn btn-arrow">進入預約借用</a>
+                            {'''<a href="/admin/bookings" class="btn btn-outline">預約管理</a>''' if user["role"] == "admin" else ""}
+                        </div>
                     </div>
                 </div>
 
                 <div class="module-card">
-                    <div>
-                        <span class="module-tag">模組三</span>
-                        <h2 style="margin:0; font-size:19px;">志願排課系統</h2>
-                        <p class="module-desc">檢視全院週日曆課表、教師課程時段登記與調整，以及管理員排課衝突偵測與拖曳排課。</p>
+                    <div class="module-banner" style="background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);">
+                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.5"/>
+                            <rect x="54" y="34" width="74" height="26" rx="6" fill="#e0e7ff"/>
+                            <rect x="138" y="34" width="74" height="26" rx="6" fill="#fef3c7"/>
+                            <rect x="222" y="34" width="84" height="26" rx="6" fill="#e0e7ff"/>
+                            <rect x="54" y="68" width="110" height="26" rx="6" fill="#6366f1"/>
+                            <rect x="174" y="68" width="132" height="26" rx="6" fill="#f3f4f6" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+                        </svg>
                     </div>
-                    <div>
-                        <a href="/schedule" class="btn">進入志願排課</a>
+                    <div class="module-body">
+                        <div>
+                            <span class="module-tag">模組三</span>
+                            <h2 style="margin:0; font-size:19px;">志願排課系統</h2>
+                            <p class="module-desc">檢視全院週日曆課表、教師課程時段登記與調整，以及管理員排課衝突偵測與拖曳排課。</p>
+                        </div>
+                        <div>
+                            <a href="/schedule" class="btn btn-arrow">進入志願排課</a>
+                        </div>
                     </div>
                 </div>
             </div>
