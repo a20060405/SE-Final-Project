@@ -342,58 +342,123 @@ def dashboard(request: Request):
                 0%, 100% {{ transform: translateY(0px); }}
                 50% {{ transform: translateY(-7px); }}
             }}
-            .hero {{
-                background: linear-gradient(135deg, #ffffff 0%, #edf6f4 60%, #e5f0f3 100%);
+            @keyframes bounceDown {{
+                0%, 100% {{ transform: translateY(0); }}
+                50% {{ transform: translateY(6px); }}
+            }}
+            .hero-stage {{
+                position: relative;
+                min-height: 74vh;
+                background: linear-gradient(155deg, #ffffff 0%, #edf6f4 55%, #e3eef1 100%);
                 border: 1px solid #d5e3df;
-                border-radius: 20px;
-                padding: 30px 34px;
-                margin-bottom: 24px;
-                color: #0f172a;
-                display: grid;
-                grid-template-columns: 1.35fr 1fr;
+                border-radius: 26px;
+                padding: 48px 36px;
+                margin-bottom: 36px;
+                display: flex;
+                flex-direction: column;
                 align-items: center;
-                gap: 24px;
-                box-shadow: 0 10px 30px rgba(15, 23, 42, 0.045);
-                animation: fadeUp 0.4s ease-out;
+                justify-content: center;
+                text-align: center;
+                overflow: hidden;
+                box-shadow: 0 14px 40px rgba(15, 23, 42, 0.05);
+                will-change: transform, opacity;
+                transition: transform 0.08s linear, opacity 0.08s linear;
+            }}
+            .hero-bg-art {{
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                opacity: 0.45;
+            }}
+            .hero-content {{
+                position: relative;
+                z-index: 2;
+                max-width: 820px;
+                animation: fadeUp 0.55s ease-out;
+            }}
+            .ncnu-logo-box {{
+                display: inline-flex;
+                align-items: center;
+                gap: 12px;
+                background: rgba(255, 255, 255, 0.92);
+                border: 1px solid #cce3dd;
+                padding: 8px 18px;
+                border-radius: 999px;
+                margin-bottom: 22px;
+                box-shadow: 0 4px 14px rgba(47, 111, 98, 0.08);
+            }}
+            .hero-big-title {{
+                font-size: clamp(30px, 4.4vw, 48px);
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1.2;
+                margin: 0 0 14px;
+                letter-spacing: -0.5px;
+            }}
+            .hero-big-title span {{
+                color: #2f6f62;
+            }}
+            .hero-sub {{
+                font-size: 16px;
+                color: #475569;
+                margin: 0 auto 24px;
+                max-width: 600px;
             }}
             .hero-stats {{
                 display: grid;
                 grid-template-columns: repeat(4, 1fr);
-                gap: 10px;
-                margin-top: 20px;
+                gap: 12px;
+                margin: 24px auto 28px;
+                max-width: 720px;
             }}
             .hero-stat {{
-                background: rgba(255, 255, 255, 0.86);
+                background: rgba(255, 255, 255, 0.88);
+                backdrop-filter: blur(8px);
                 border: 1px solid #d9e6e2;
-                border-radius: 12px;
-                padding: 11px 12px;
+                border-radius: 14px;
+                padding: 13px 14px;
                 transition: transform 0.2s, box-shadow 0.2s;
             }}
             .hero-stat:hover {{
-                transform: translateY(-2px);
-                box-shadow: 0 6px 14px rgba(47, 111, 98, 0.08);
+                transform: translateY(-3px);
+                box-shadow: 0 8px 18px rgba(47, 111, 98, 0.1);
             }}
             .hero-stat-num {{
-                font-size: 21px;
+                font-size: 24px;
                 font-weight: 800;
                 color: #2f6f62;
                 line-height: 1.2;
             }}
             .hero-stat-label {{
-                font-size: 11px;
+                font-size: 12px;
                 color: #64748b;
-                margin-top: 3px;
+                margin-top: 4px;
             }}
-            .hero-art {{
-                display: flex;
-                justify-content: center;
+            .scroll-cue {{
+                display: inline-flex;
                 align-items: center;
+                gap: 8px;
+                background: #2f6f62;
+                color: #ffffff;
+                padding: 11px 22px;
+                border-radius: 999px;
+                font-size: 14px;
+                font-weight: 600;
+                text-decoration: none;
+                box-shadow: 0 6px 18px rgba(47, 111, 98, 0.25);
+                transition: background 0.2s, transform 0.2s;
             }}
-            .hero-svg {{
-                width: 100%;
-                max-width: 310px;
-                animation: floatSlow 4.5s ease-in-out infinite;
-                filter: drop-shadow(0 12px 24px rgba(47, 111, 98, 0.12));
+            .scroll-cue:hover {{
+                background: #23554b;
+                transform: translateY(-2px);
+            }}
+            .scroll-cue-arrow {{
+                display: inline-block;
+                animation: bounceDown 1.6s ease-in-out infinite;
+            }}
+            .modules-section {{
+                scroll-margin-top: 84px;
+                padding-top: 8px;
             }}
             .module-grid {{
                 display: grid;
@@ -409,13 +474,17 @@ def dashboard(request: Request):
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-                animation: fadeUp 0.5s ease-out both;
+                opacity: 0;
+                transform: translateY(28px);
+                transition: opacity 0.6s ease, transform 0.6s ease, box-shadow 0.25s ease, border-color 0.25s ease;
             }}
-            .module-card:nth-child(1) {{ animation-delay: 0.06s; }}
-            .module-card:nth-child(2) {{ animation-delay: 0.15s; }}
-            .module-card:nth-child(3) {{ animation-delay: 0.24s; }}
-            .module-card:hover {{
+            .module-card.is-visible {{
+                opacity: 1;
+                transform: translateY(0);
+            }}
+            .module-card:nth-child(2) {{ transition-delay: 0.08s; }}
+            .module-card:nth-child(3) {{ transition-delay: 0.16s; }}
+            .module-card.is-visible:hover {{
                 transform: translateY(-6px);
                 border-color: #9ec9bf;
                 box-shadow: 0 16px 34px rgba(47, 111, 98, 0.12);
@@ -469,9 +538,8 @@ def dashboard(request: Request):
                 transform: translateX(4px);
             }}
             @media (max-width: 860px) {{
-                .hero {{ grid-template-columns: 1fr; padding: 24px; }}
+                .hero-stage {{ min-height: auto; padding: 36px 20px; }}
                 .hero-stats {{ grid-template-columns: repeat(2, 1fr); }}
-                .hero-art {{ display: none; }}
             }}
         </style>
     </head>
@@ -495,13 +563,31 @@ def dashboard(request: Request):
         </header>
 
         <div class="page-container">
-            <div class="hero">
-                <div>
-                    <div style="font-size:12px; color:#2f6f62; font-weight:700; letter-spacing:0.8px; margin-bottom:6px;">NATIONAL CHI NAN UNIVERSITY｜MANAGEMENT COLLEGE</div>
-                    <h1 style="margin:0; font-size:26px; color:#0f172a;">歡迎回來，{escape(user["full_name"])}</h1>
-                    <div style="margin-top:8px; font-size:14px; color:#475569;">
-                        目前登入身分：<span class="badge" style="background:#edf6f4; color:#2f6f62; border:1px solid #cce3dd;">{role}</span>
+            <section class="hero-stage" id="heroStage">
+                <svg class="hero-bg-art" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M0 470 Q 260 360 540 450 T 1200 410 L 1200 600 L 0 600 Z" fill="#d9ebe7"/>
+                    <path d="M0 520 Q 340 430 680 500 T 1200 480 L 1200 600 L 0 600 Z" fill="#cce3dd"/>
+                    <circle cx="150" cy="120" r="140" fill="#ffffff" opacity="0.55"/>
+                    <circle cx="1050" cy="140" r="180" fill="#ffffff" opacity="0.45"/>
+                </svg>
+
+                <div class="hero-content">
+                    <div class="ncnu-logo-box">
+                        <svg width="26" height="26" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="32" height="32" rx="8" fill="#2f6f62"/>
+                            <path d="M8 22V10l8-4 8 4v12l-8 4-8-4z" fill="none" stroke="#ffffff" stroke-width="2"/>
+                            <circle cx="16" cy="16" r="3.5" fill="#ffffff"/>
+                        </svg>
+                        <span style="font-size:13px; font-weight:700; color:#2f6f62; letter-spacing:0.6px;">NATIONAL CHI NAN UNIVERSITY</span>
                     </div>
+
+                    <h1 class="hero-big-title">
+                        暨南國際大學<br><span>管院空間與排課系統</span>
+                    </h1>
+                    <p class="hero-sub">
+                        歡迎回來，<strong>{escape(user["full_name"])}</strong>（身分：{role}）<br>
+                        一站式整合管院教室查詢、向量平面圖預約借用與學期志願排課。
+                    </p>
 
                     <div class="hero-stats">
                         <div class="hero-stat">
@@ -521,27 +607,14 @@ def dashboard(request: Request):
                             <div class="hero-stat-label">已登記排課數</div>
                         </div>
                     </div>
-                </div>
 
-                <div class="hero-art">
-                    <svg class="hero-svg" viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="20" y="24" width="280" height="172" rx="18" fill="#ffffff" stroke="#d5e3df" stroke-width="2"/>
-                        <rect x="38" y="44" width="110" height="62" rx="10" fill="#edf6f4" stroke="#b6dfd5"/>
-                        <rect x="50" y="58" width="54" height="10" rx="5" fill="#2f6f62"/>
-                        <rect x="50" y="76" width="84" height="8" rx="4" fill="#9ec9bf"/>
-                        <rect x="162" y="44" width="120" height="62" rx="10" fill="#e8f1fb" stroke="#bfdbfe"/>
-                        <circle cx="192" cy="75" r="16" fill="#3b82f6" opacity="0.2"/>
-                        <circle cx="192" cy="75" r="8" fill="#2563eb"/>
-                        <rect x="218" y="65" width="48" height="8" rx="4" fill="#1e3a8a" opacity="0.7"/>
-                        <rect x="218" y="79" width="36" height="7" rx="3.5" fill="#64748b" opacity="0.5"/>
-                        <rect x="38" y="120" width="244" height="54" rx="10" fill="#f8faf9" stroke="#e2e8e5"/>
-                        <rect x="52" y="135" width="60" height="24" rx="6" fill="#2f6f62"/>
-                        <rect x="122" y="135" width="68" height="24" rx="6" fill="#f8f1e5" stroke="#ead8b8"/>
-                        <rect x="200" y="135" width="68" height="24" rx="6" fill="#e0e7ff"/>
-                    </svg>
+                    <a href="#modulesSection" class="scroll-cue" onclick="scrollToModules(event)">
+                        向下探索系統模組 <span class="scroll-cue-arrow">↓</span>
+                    </a>
                 </div>
-            </div>
+            </section>
 
+            <div class="modules-section" id="modulesSection">
             {admin_card}
 
             <div class="module-grid">
@@ -618,7 +691,32 @@ def dashboard(request: Request):
                     </div>
                 </div>
             </div>
+            </div>
         </div>
+        <script>
+            function scrollToModules(e) {{
+                e.preventDefault();
+                const el = document.getElementById('modulesSection');
+                if (el) el.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+            }}
+            const heroStage = document.getElementById('heroStage');
+            window.addEventListener('scroll', () => {{
+                if (!heroStage) return;
+                const y = window.scrollY;
+                const progress = Math.min(y / 380, 1);
+                heroStage.style.transform = `translateY(${{-progress * 28}}px) scale(${{1 - progress * 0.05}})`;
+                heroStage.style.opacity = String(Math.max(1 - progress * 0.72, 0.28));
+            }}, {{ passive: true }});
+
+            const observer = new IntersectionObserver((entries) => {{
+                entries.forEach(entry => {{
+                    if (entry.isIntersecting) {{
+                        entry.target.classList.add('is-visible');
+                    }}
+                }});
+            }}, {{ threshold: 0.12 }});
+            document.querySelectorAll('.module-card').forEach(card => observer.observe(card));
+        </script>
     </body>
     </html>
     """
