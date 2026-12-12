@@ -348,9 +348,9 @@ def dashboard(request: Request):
             }}
             .hero-stage {{
                 position: relative;
-                min-height: 74vh;
-                background: linear-gradient(155deg, #ffffff 0%, #edf6f4 55%, #e3eef1 100%);
-                border: 1px solid #d5e3df;
+                min-height: 72vh;
+                background: linear-gradient(125deg, #dce1e6 0%, #eef1f4 48%, #ffffff 100%);
+                border: 1px solid #d5dbe1;
                 border-radius: 26px;
                 padding: 48px 36px;
                 margin-bottom: 36px;
@@ -360,9 +360,59 @@ def dashboard(request: Request):
                 justify-content: center;
                 text-align: center;
                 overflow: hidden;
-                box-shadow: 0 14px 40px rgba(15, 23, 42, 0.05);
+                box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
                 will-change: transform, opacity;
+                transform-origin: top center;
                 transition: transform 0.08s linear, opacity 0.08s linear;
+            }}
+            .dual-logo-row {{
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 22px;
+                margin-bottom: 22px;
+            }}
+            .dual-logo-row img {{
+                height: 68px;
+                width: auto;
+                object-fit: contain;
+                transition: transform 0.25s ease;
+            }}
+            .dual-logo-row img:hover {{
+                transform: scale(1.06);
+            }}
+            .im-logo-tint {{
+                filter: brightness(0) saturate(100%) invert(42%) sepia(38%) saturate(850%) hue-rotate(155deg) brightness(92%) contrast(92%);
+            }}
+            .logo-divider {{
+                width: 2px;
+                height: 54px;
+                background: #1e293b;
+                border-radius: 2px;
+                opacity: 0.75;
+            }}
+            .topbar-morph-brand {{
+                opacity: 0;
+                transform: translateY(-6px);
+                transition: opacity 0.28s ease, transform 0.28s ease;
+            }}
+            .topbar.is-merged .topbar-morph-brand {{
+                opacity: 1;
+                transform: translateY(0);
+            }}
+            .topbar-mini-logos {{
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }}
+            .topbar-mini-logos img {{
+                height: 26px;
+                width: auto;
+            }}
+            .topbar-mini-divider {{
+                width: 1.5px;
+                height: 20px;
+                background: #64748b;
             }}
             .hero-bg-art {{
                 position: absolute;
@@ -544,11 +594,15 @@ def dashboard(request: Request):
         </style>
     </head>
     <body>
-        <header class="topbar">
+        <header class="topbar" id="mainTopbar">
             <div class="topbar-inner">
-                <a href="/dashboard" class="brand">
-                    <span class="brand-badge">NCNU 管院</span>
-                    <span class="brand-title">空間與課程管理系統</span>
+                <a href="/dashboard" class="brand topbar-morph-brand">
+                    <span class="topbar-mini-logos">
+                        <img src="/static/images/logos/ncnu_logo.png" alt="暨大校徽">
+                        <span class="topbar-mini-divider"></span>
+                        <img src="/static/images/logos/im_logo.png" alt="資管系徽" class="im-logo-tint">
+                    </span>
+                    <span class="brand-title" style="font-size:15px;">國立暨南國際大學 管院空間與排課系統</span>
                 </a>
                 <nav class="nav-links">
                     <a href="/dashboard" class="nav-link active">首頁</a>
@@ -565,24 +619,19 @@ def dashboard(request: Request):
         <div class="page-container">
             <section class="hero-stage" id="heroStage">
                 <svg class="hero-bg-art" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M0 470 Q 260 360 540 450 T 1200 410 L 1200 600 L 0 600 Z" fill="#d9ebe7"/>
-                    <path d="M0 520 Q 340 430 680 500 T 1200 480 L 1200 600 L 0 600 Z" fill="#cce3dd"/>
-                    <circle cx="150" cy="120" r="140" fill="#ffffff" opacity="0.55"/>
-                    <circle cx="1050" cy="140" r="180" fill="#ffffff" opacity="0.45"/>
+                    <path d="M0 470 Q 260 360 540 450 T 1200 410 L 1200 600 L 0 600 Z" fill="#cfd6dd" opacity="0.5"/>
+                    <path d="M0 520 Q 340 430 680 500 T 1200 480 L 1200 600 L 0 600 Z" fill="#ffffff" opacity="0.65"/>
                 </svg>
 
                 <div class="hero-content">
-                    <div class="ncnu-logo-box">
-                        <svg width="26" height="26" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                            <rect width="32" height="32" rx="8" fill="#2f6f62"/>
-                            <path d="M8 22V10l8-4 8 4v12l-8 4-8-4z" fill="none" stroke="#ffffff" stroke-width="2"/>
-                            <circle cx="16" cy="16" r="3.5" fill="#ffffff"/>
-                        </svg>
-                        <span style="font-size:13px; font-weight:700; color:#2f6f62; letter-spacing:0.6px;">NATIONAL CHI NAN UNIVERSITY</span>
+                    <div class="dual-logo-row">
+                        <img src="/static/images/logos/ncnu_logo.png" alt="國立暨南國際大學校徽">
+                        <span class="logo-divider"></span>
+                        <img src="/static/images/logos/im_logo.png" alt="暨大資管系徽" class="im-logo-tint">
                     </div>
 
-                    <h1 class="hero-big-title">
-                        暨南國際大學<br><span>管院空間與排課系統</span>
+                    <h1 class="hero-big-title" style="font-size: clamp(26px, 3.8vw, 42px);">
+                        國立暨南國際大學 <span>管院空間與排課系統</span>
                     </h1>
                     <p class="hero-sub">
                         歡迎回來，<strong>{escape(user["full_name"])}</strong>（身分：{role}）<br>
@@ -700,12 +749,17 @@ def dashboard(request: Request):
                 if (el) el.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
             }}
             const heroStage = document.getElementById('heroStage');
+            const mainTopbar = document.getElementById('mainTopbar');
             window.addEventListener('scroll', () => {{
                 if (!heroStage) return;
                 const y = window.scrollY;
-                const progress = Math.min(y / 380, 1);
-                heroStage.style.transform = `translateY(${{-progress * 28}}px) scale(${{1 - progress * 0.05}})`;
-                heroStage.style.opacity = String(Math.max(1 - progress * 0.72, 0.28));
+                const progress = Math.min(y / 320, 1);
+                heroStage.style.transform = `translateY(${{-progress * 44}}px) scale(${{1 - progress * 0.14}})`;
+                heroStage.style.opacity = String(Math.max(1 - progress * 0.95, 0.05));
+                if (mainTopbar) {{
+                    if (y > 140) mainTopbar.classList.add('is-merged');
+                    else mainTopbar.classList.remove('is-merged');
+                }}
             }}, {{ passive: true }});
 
             const observer = new IntersectionObserver((entries) => {{
