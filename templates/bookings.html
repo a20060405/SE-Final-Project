@@ -58,6 +58,11 @@
             display: grid;
             grid-template-columns: repeat(7, 1fr);
             gap: 10px;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .week-grid.is-loading {
+            opacity: 0.42;
+            transform: translateY(3px);
         }
         .day-col {
             background: #f8fafc;
@@ -302,6 +307,8 @@
         {% set sp = space_by_code.get(code) %}
         {% if sp %}
         <a href="/bookings?space_id={{ sp.id }}&week={{ week_info.monday.isoformat() }}&step=2#calendar-section"
+           data-space-id="{{ sp.id }}"
+           onclick="return selectSpaceSmooth({{ sp.id }}, event, true)"
            title="{{ sp.name }}（{{ sp.capacity }}人）｜點擊查看可預約時段"
            class="map-block map-room type-{{ kind }} {{ extra_cls }} {% if selected_space and sp.id == selected_space.id %}selected{% endif %}"
            style="left:{{ left }}%; top:{{ top }}%; width:{{ width }}%; height:{{ height }}%;">
@@ -495,52 +502,50 @@
     <div class="card" id="calendar-section">
         {% if selected_space %}
         <div style="background:#edf6f4; border:1px solid #cce3dd; color:#23554b; padding:10px 14px; border-radius:10px; font-size:13px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <span><strong>步驟 2｜檢視可預約時段：</strong>目前已選 <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>，請確認空檔後點擊任一天的「+ 預約這天」</span>
-            <a href="#booking-form-card" class="btn" style="padding:5px 12px; font-size:12px;">直接填寫預約表單 ↓</a>
+            <span id="step2BannerText"><strong>步驟 2｜檢視可預約時段：</strong>目前已選 <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>，請確認空檔後點擊任一天的「+ 預約這天」</span>
+            <a href="#booking-form-card" onclick="scrollToBookingForm(event)" class="btn" style="padding:5px 12px; font-size:12px;">直接填寫預約表單 ↓</a>
         </div>
         {% endif %}
         <div class="toolbar">
-            <form method="get" action="/bookings" class="space-selector">
+            <form method="get" action="/bookings" class="space-selector" onsubmit="return false;">
                 <label for="space_id"><strong>選擇空間／教室：</strong></label>
-                <select name="space_id" id="space_id" onchange="this.form.submit()">
+                <select name="space_id" id="space_id" onchange="selectSpaceSmooth(this.value, null, false)">
                     {% for s in spaces %}
                     <option value="{{ s.id }}" {% if selected_space and s.id == selected_space.id %}selected{% endif %}>
                         {{ s.code }} - {{ s.name }}（{{ s.capacity }}人）
                     </option>
                     {% endfor %}
                 </select>
-                <input type="hidden" name="week" value="{{ week_info.monday.isoformat() }}">
+                <input type="hidden" id="currentWeekInput" name="week" value="{{ week_info.monday.isoformat() }}">
             </form>
 
-            <div class="nav-links">
+            <div class="nav-links" id="weekNavButtons">
                 {% if selected_space %}
-                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.prev_week }}">← 上一週</a>
-                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.this_week }}">本週</a>
-                <a class="btn btn-outline" href="/bookings?space_id={{ selected_space.id }}&week={{ week_info.next_week }}">下一週 →</a>
+                <button type="button" class="btn btn-outline" id="btnPrevWeek" onclick="switchWeekSmooth('{{ week_info.prev_week }}')">← 上一週</button>
+                <button type="button" class="btn btn-outline" id="btnThisWeek" onclick="switchWeekSmooth('{{ week_info.this_week }}')">本週</button>
+                <button type="button" class="btn btn-outline" id="btnNextWeek" onclick="switchWeekSmooth('{{ week_info.next_week }}')">下一週 →</button>
                 {% endif %}
             </div>
         </div>
 
         {% if selected_space %}
-        <div class="space-meta">
-            <img src="/static/images/spaces/{{ selected_space.code }}.svg" alt="{{ selected_space.name }}" class="space-preview-img" onerror="this.style.display='none'">
+        <div class="space-meta" id="spaceMetaCard">
+            <img id="spacePreviewImg" src="/static/images/spaces/{{ selected_space.code }}.svg" alt="{{ selected_space.name }}" class="space-preview-img" onerror="this.style.display='none'">
             <div>
                 <div style="font-size: 16px; color: #1e293b; margin-bottom: 6px;">
-                    <strong>{{ selected_space.code }} {{ selected_space.name }}</strong>
+                    <strong id="metaTitle">{{ selected_space.code }} {{ selected_space.name }}</strong>
                 </div>
-                <div>位置：{{ selected_space.building }} {{ selected_space.floor }} ｜ 容納人數：{{ selected_space.capacity }} 人</div>
-                {% if selected_space.description %}
-                <div style="margin-top: 4px;">設備說明：{{ selected_space.description }}</div>
-                {% endif %}
+                <div id="metaLocation">位置：{{ selected_space.building }} {{ selected_space.floor }} ｜ 容納人數：{{ selected_space.capacity }} 人</div>
+                <div id="metaDesc" style="margin-top: 4px; {% if not selected_space.description %}display:none;{% endif %}">設備說明：{{ selected_space.description or '' }}</div>
                 <div style="margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <span style="color: #b48a3e;"><strong>顯示週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}</strong></span>
-                    <a href="/spaces/{{ selected_space.id }}" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;">查看平面圖與 360° 實景 →</a>
+                    <span style="color: #2f6f62;"><strong id="metaWeekRange">顯示週期：{{ week_info.monday.isoformat() }} ～ {{ week_info.sunday.isoformat() }}</strong></span>
+                    <a id="metaDetailLink" href="/spaces/{{ selected_space.id }}" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;">查看平面圖與 360° 實景 →</a>
                 </div>
             </div>
         </div>
         {% endif %}
 
-        <div class="week-grid">
+        <div class="week-grid" id="weekGrid">
             {% for day in calendar_days %}
             <div class="day-col {% if day.is_today %}today{% endif %}">
                 <div class="day-header">
@@ -678,17 +683,175 @@
     </div>
 </div>
 <script>
-window.addEventListener('DOMContentLoaded', function() {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('step') === '2') {
-        const cal = document.getElementById('calendar-section');
-        if (cal) {
+let currentSpaceId = {{ selected_space.id if selected_space else 'null' }};
+let currentWeek = "{{ week_info.monday.isoformat() }}";
+let weekNavState = {
+    prev: "{{ week_info.prev_week }}",
+    thisWeek: "{{ week_info.this_week }}",
+    next: "{{ week_info.next_week }}"
+};
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function scrollToBookingForm(e) {
+    if (e) e.preventDefault();
+    const formCard = document.getElementById("booking-form-card");
+    if (formCard) {
+        formCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        formCard.style.boxShadow = "0 0 0 3px rgba(47, 111, 98, 0.35)";
+        setTimeout(() => { formCard.style.boxShadow = ""; }, 1200);
+    }
+}
+
+async function loadCalendarData(spaceId, weekStr, scrollToCal) {
+    const grid = document.getElementById('weekGrid');
+    const cal = document.getElementById('calendar-section');
+    if (!grid || !spaceId) return;
+
+    grid.classList.add('is-loading');
+    try {
+        const res = await fetch(`/api/bookings/calendar-data?space_id=${encodeURIComponent(spaceId)}&week=${encodeURIComponent(weekStr)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        currentSpaceId = data.space.id;
+        currentWeek = data.week.monday;
+        weekNavState = {
+            prev: data.week.prev_week,
+            thisWeek: data.week.this_week,
+            next: data.week.next_week
+        };
+
+        // 同步下拉選單、預約表單教室與平面圖高亮
+        const sel = document.getElementById('space_id');
+        if (sel) sel.value = String(currentSpaceId);
+        const formSel = document.getElementById('form_space_id');
+        if (formSel) formSel.value = String(currentSpaceId);
+
+        document.querySelectorAll('.map-room').forEach(el => {
+            if (el.dataset.spaceId === String(currentSpaceId)) {
+                el.classList.add('selected');
+            } else {
+                el.classList.remove('selected');
+            }
+        });
+
+        // 更新步驟提示與教室資訊卡片
+        const banner = document.getElementById('step2BannerText');
+        if (banner) {
+            banner.innerHTML = `<strong>步驟 2｜檢視可預約時段：</strong>目前已選 <strong>${escapeHtml(data.space.code)} ${escapeHtml(data.space.name)}</strong>，請確認空檔後點擊任一天的「+ 預約這天」`;
+        }
+        const metaTitle = document.getElementById('metaTitle');
+        if (metaTitle) metaTitle.textContent = `${data.space.code} ${data.space.name}`;
+        const metaLoc = document.getElementById('metaLocation');
+        if (metaLoc) metaLoc.textContent = `位置：${data.space.building} ${data.space.floor} ｜ 容納人數：${data.space.capacity} 人`;
+        const metaDesc = document.getElementById('metaDesc');
+        if (metaDesc) {
+            if (data.space.description) {
+                metaDesc.textContent = `設備說明：${data.space.description}`;
+                metaDesc.style.display = 'block';
+            } else {
+                metaDesc.style.display = 'none';
+            }
+        }
+        const metaWeek = document.getElementById('metaWeekRange');
+        if (metaWeek) metaWeek.textContent = `顯示週期：${data.week.monday} ～ ${data.week.sunday}`;
+        const metaLink = document.getElementById('metaDetailLink');
+        if (metaLink) metaLink.href = `/spaces/${data.space.id}`;
+        const previewImg = document.getElementById('spacePreviewImg');
+        if (previewImg) {
+            previewImg.style.display = 'block';
+            previewImg.src = `/static/images/spaces/${encodeURIComponent(data.space.code)}.svg`;
+            previewImg.alt = data.space.name;
+        }
+
+        // 重新渲染 7 天日曆格子
+        grid.innerHTML = data.days.map(day => {
+            let eventsHtml = '';
+            if (day.events.length > 0) {
+                eventsHtml = day.events.map(ev => {
+                    const whoLabel = ev.is_course ? '授課教師' : '借用人';
+                    const whatLabel = ev.is_course ? '課程' : '用途';
+                    let itemsHtml = '';
+                    if (ev.booked_items && ev.booked_items.length > 0) {
+                        const listStr = ev.booked_items.map(it => `${escapeHtml(it.name)}×${it.quantity}`).join('、');
+                        itemsHtml = `<div style="color: #475569; margin-top: 3px;">物品：${listStr}</div>`;
+                    }
+                    return `
+                        <div class="event-box status-${escapeHtml(ev.status)}">
+                            <div><strong>${escapeHtml(ev.start_time)} - ${escapeHtml(ev.end_time)}</strong></div>
+                            <div style="margin: 4px 0;">
+                                <span class="badge badge-${escapeHtml(ev.status)}">${escapeHtml(ev.status_label)}</span>
+                            </div>
+                            <div>${whoLabel}：${escapeHtml(ev.applicant_name)}</div>
+                            <div style="color: #64748b;">${whatLabel}：${escapeHtml(ev.purpose)}</div>
+                            ${itemsHtml}
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                eventsHtml = `<div style="font-size: 12px; color: #94a3b8; text-align: center; padding-top: 24px;">尚無預約</div>`;
+            }
+
+            return `
+                <div class="day-col ${day.is_today ? 'today' : ''}">
+                    <div class="day-header">
+                        <span>${escapeHtml(day.weekday)}</span>
+                        <span>${escapeHtml(day.display)}</span>
+                    </div>
+                    ${eventsHtml}
+                    <div style="margin-top: 8px; text-align: center;">
+                        <button type="button" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; width: 100%;" onclick="quickBook('${escapeHtml(day.date)}')">+ 預約這天</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // 更新網址列但不刷新頁面
+        history.replaceState(null, '', `/bookings?space_id=${currentSpaceId}&week=${currentWeek}`);
+
+        if (scrollToCal && cal) {
             cal.scrollIntoView({ behavior: 'smooth', block: 'start' });
             cal.style.boxShadow = '0 0 0 3px rgba(47, 111, 98, 0.28)';
-            setTimeout(() => { cal.style.boxShadow = ''; }, 1400);
+            setTimeout(() => { cal.style.boxShadow = ''; }, 1300);
         }
+    } finally {
+        setTimeout(() => { grid.classList.remove('is-loading'); }, 80);
     }
+}
+
+function selectSpaceSmooth(spaceId, event, scrollToCal) {
+    if (event) event.preventDefault();
+    loadCalendarData(spaceId, currentWeek, scrollToCal);
+    return false;
+}
+
+function switchWeekSmooth(which) {
+    let target = which;
+    if (which === 'prev') target = weekNavState.prev;
+    else if (which === 'this') target = weekNavState.thisWeek;
+    else if (which === 'next') target = weekNavState.next;
+    loadCalendarData(currentSpaceId, target, false);
+}
+
+// 覆寫週次按鈕 onclick 改用動態週次狀態
+document.addEventListener('DOMContentLoaded', () => {
+    const p = document.getElementById('btnPrevWeek');
+    const t = document.getElementById('btnThisWeek');
+    const n = document.getElementById('btnNextWeek');
+    if (p) p.setAttribute('onclick', "switchWeekSmooth('prev')");
+    if (t) t.setAttribute('onclick', "switchWeekSmooth('this')");
+    if (n) n.setAttribute('onclick', "switchWeekSmooth('next')");
 });
+
 function switchFloor(floor, btn) {
     document.querySelectorAll('.floor-tab').forEach(el => el.classList.remove('active'));
     btn.classList.add('active');
@@ -698,20 +861,15 @@ function switchFloor(floor, btn) {
 }
 function quickBook(dateStr) {
     const dateInput = document.getElementById("booking_date");
-    const formCard = document.getElementById("booking-form-card");
     if (dateInput) dateInput.value = dateStr;
-    if (formCard) {
-        formCard.scrollIntoView({ behavior: "smooth", block: "center" });
-        formCard.style.boxShadow = "0 0 0 3px #3b82f6";
-        setTimeout(() => { formCard.style.boxShadow = ""; }, 1200);
-    }
+    scrollToBookingForm();
 }
 document.querySelectorAll('.item-option input[type="checkbox"]').forEach(cb => {
     cb.addEventListener('change', function() {
         const box = this.closest('.item-option');
         if (this.checked) {
-            box.style.borderColor = '#2563eb';
-            box.style.background = '#eff6ff';
+            box.style.borderColor = '#2f6f62';
+            box.style.background = '#edf6f4';
         } else {
             box.style.borderColor = '#e2e8f0';
             box.style.background = '#f8fafc';

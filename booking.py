@@ -236,6 +236,147 @@ def fetch_booking_items_map(cur, booking_ids: List[int]) -> dict:
     return items_map
 
 
+def build_space_calendar_days(cur, selected_space: dict, week_info: dict) -> list:
+    calendar_events = {d.isoformat(): [] for d in week_info["days"]}
+    if selected_space:
+        cur.execute(
+            """
+            SELECT b.id, b.booking_date, b.start_time, b.end_time, b.status, b.purpose,
+                   u.full_name AS applicant_name
+            FROM bookings b
+            JOIN users u ON u.id = b.user_id
+            WHERE b.space_id = %s
+              AND b.booking_date BETWEEN %s AND %s
+              AND b.status IN ('pending', 'approved', 'borrowed')
+            ORDER BY b.booking_date, b.start_time
+            """,
+            (selected_space["id"], week_info["monday"], week_info["sunday"]),
+        )
+        week_bookings = cur.fetchall()
+        b_items_map = fetch_booking_items_map(cur, [b["id"] for b in week_bookings])
+        for b in week_bookings:
+            b["booked_items"] = b_items_map.get(b["id"], [])
+            b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
+            b["is_course"] = False
+            calendar_events[b["booking_date"].isoformat()].append(b)
+
+        cur.execute(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = 'public' AND table_name = 'courses'
+            ) AS has_courses
+            """
+        )
+        if cur.fetchone()["has_courses"]:
+            cur.execute(
+                """
+                SELECT c.course_code, c.course_name, c.day_of_week, c.start_period, c.end_period,
+                       u.full_name AS teacher_name
+                FROM courses c
+                JOIN users u ON u.id = c.teacher_id
+                WHERE c.status != 'rejected'
+                  AND (
+                      c.assigned_room = %s
+                      OR (c.assigned_room = '' AND c.preferred_room = %s)
+                  )
+                """,
+                (selected_space["code"], selected_space["code"]),
+            )
+            for c in cur.fetchall():
+                c_start = PERIOD_TIMES.get(c["start_period"], (time(8, 0), time(9, 0)))[0]
+                c_end = PERIOD_TIMES.get(c["end_period"], (time(8, 0), time(9, 0)))[1]
+                for d in week_info["days"]:
+                    if d.isoweekday() == c["day_of_week"]:
+                        calendar_events[d.isoformat()].append({
+                            "is_course": True,
+                            "start_time": c_start,
+                            "end_time": c_end,
+                            "status": "course",
+                            "status_label": "已排課",
+                            "applicant_name": c["teacher_name"],
+                            "purpose": f"{c['course_code']} {c['course_name']}",
+                            "booked_items": [],
+                        })
+                        calendar_events[d.isoformat()].sort(key=lambda x: x["start_time"])
+
+    weekday_names = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+    return [
+        {
+            "date": d.isoformat(),
+            "display": d.strftime("%m/%d"),
+            "weekday": weekday_names[idx],
+            "is_today": d == date.today(),
+            "events": calendar_events.get(d.isoformat(), []),
+        }
+        for idx, d in enumerate(week_info["days"])
+    ]
+
+
+@router.get("/api/bookings/calendar-data")
+def api_booking_calendar_data(
+    request: Request,
+    space_id: int = Query(...),
+    week: Optional[str] = Query(default=None),
+):
+    require_user(request)
+    week_info = get_week_bounds(week)
+
+    with get_db_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT id, code, name, building, floor, capacity, space_type, description
+                FROM spaces
+                WHERE id = %s AND is_active = TRUE
+                """,
+                (space_id,),
+            )
+            space = cur.fetchone()
+            if not space:
+                raise HTTPException(status_code=404, detail="找不到該空間。")
+            days = build_space_calendar_days(cur, space, week_info)
+
+    serialized_days = []
+    for day in days:
+        serialized_events = []
+        for ev in day["events"]:
+            serialized_events.append({
+                "is_course": bool(ev.get("is_course")),
+                "start_time": ev["start_time"].strftime("%H:%M"),
+                "end_time": ev["end_time"].strftime("%H:%M"),
+                "status": ev["status"],
+                "status_label": ev["status_label"],
+                "applicant_name": ev["applicant_name"],
+                "purpose": ev["purpose"],
+                "booked_items": [
+                    {"name": it["name"], "quantity": it["quantity"]}
+                    for it in ev.get("booked_items", [])
+                ],
+            })
+        serialized_days.append({
+            "date": day["date"],
+            "display": day["display"],
+            "weekday": day["weekday"],
+            "is_today": day["is_today"],
+            "events": serialized_events,
+        })
+
+    return JSONResponse(
+        content={
+            "space": space,
+            "week": {
+                "monday": week_info["monday"].isoformat(),
+                "sunday": week_info["sunday"].isoformat(),
+                "prev_week": week_info["prev_week"],
+                "this_week": week_info["this_week"],
+                "next_week": week_info["next_week"],
+            },
+            "days": serialized_days,
+        }
+    )
+
+
 @router.get("/bookings", response_class=HTMLResponse)
 def bookings_page(
     request: Request,
@@ -280,69 +421,7 @@ def bookings_page(
                 if selected_space is None:
                     selected_space = spaces[0]
 
-            calendar_events = {d.isoformat(): [] for d in week_info["days"]}
-            if selected_space:
-                cur.execute(
-                    """
-                    SELECT b.id, b.booking_date, b.start_time, b.end_time, b.status, b.purpose,
-                           u.full_name AS applicant_name
-                    FROM bookings b
-                    JOIN users u ON u.id = b.user_id
-                    WHERE b.space_id = %s
-                      AND b.booking_date BETWEEN %s AND %s
-                      AND b.status IN ('pending', 'approved', 'borrowed')
-                    ORDER BY b.booking_date, b.start_time
-                    """,
-                    (selected_space["id"], week_info["monday"], week_info["sunday"]),
-                )
-                week_bookings = cur.fetchall()
-                b_items_map = fetch_booking_items_map(cur, [b["id"] for b in week_bookings])
-                for b in week_bookings:
-                    b["booked_items"] = b_items_map.get(b["id"], [])
-                    b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
-                    b["is_course"] = False
-                    calendar_events[b["booking_date"].isoformat()].append(b)
-
-                # 一併查詢模組三已排課時段顯示於週日曆上
-                cur.execute(
-                    """
-                    SELECT EXISTS (
-                        SELECT 1 FROM information_schema.tables
-                        WHERE table_schema = 'public' AND table_name = 'courses'
-                    ) AS has_courses
-                    """
-                )
-                if cur.fetchone()["has_courses"]:
-                    cur.execute(
-                        """
-                        SELECT c.course_code, c.course_name, c.day_of_week, c.start_period, c.end_period,
-                               u.full_name AS teacher_name
-                        FROM courses c
-                        JOIN users u ON u.id = c.teacher_id
-                        WHERE c.status != 'rejected'
-                          AND (
-                              c.assigned_room = %s
-                              OR (c.assigned_room = '' AND c.preferred_room = %s)
-                          )
-                        """,
-                        (selected_space["code"], selected_space["code"]),
-                    )
-                    for c in cur.fetchall():
-                        c_start = PERIOD_TIMES.get(c["start_period"], (time(8, 0), time(9, 0)))[0]
-                        c_end = PERIOD_TIMES.get(c["end_period"], (time(8, 0), time(9, 0)))[1]
-                        for d in week_info["days"]:
-                            if d.isoweekday() == c["day_of_week"]:
-                                calendar_events[d.isoformat()].append({
-                                    "is_course": True,
-                                    "start_time": c_start,
-                                    "end_time": c_end,
-                                    "status": "course",
-                                    "status_label": "已排課",
-                                    "applicant_name": c["teacher_name"],
-                                    "purpose": f"{c['course_code']} {c['course_name']}",
-                                    "booked_items": [],
-                                })
-                                calendar_events[d.isoformat()].sort(key=lambda x: x["start_time"])
+            calendar_days = build_space_calendar_days(cur, selected_space, week_info)
 
             cur.execute(
                 """
@@ -360,18 +439,6 @@ def bookings_page(
             for b in my_bookings:
                 b["booked_items"] = my_items_map.get(b["id"], [])
                 b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
-
-    weekday_names = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
-    calendar_days = [
-        {
-            "date": d.isoformat(),
-            "display": d.strftime("%m/%d"),
-            "weekday": weekday_names[idx],
-            "is_today": d == date.today(),
-            "events": calendar_events.get(d.isoformat(), []),
-        }
-        for idx, d in enumerate(week_info["days"])
-    ]
 
     ordered_floors = ["1F", "2F", "3F", "4F", "B1"]
     active_floor = (
