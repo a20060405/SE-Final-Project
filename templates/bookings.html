@@ -91,6 +91,8 @@
         .event-box.status-pending { border-left-color: #d97706; }
         .event-box.status-approved { border-left-color: #16a34a; }
         .event-box.status-borrowed { border-left-color: #2563eb; }
+        .event-box.status-course { border-left-color: #6366f1; background: #f5f3ff; }
+        .badge-course { background: #e0e7ff; color: #3730a3; }
         .badge {
             display: inline-block;
             padding: 2px 8px;
@@ -544,8 +546,8 @@
                         <div style="margin: 4px 0;">
                             <span class="badge badge-{{ ev.status }}">{{ ev.status_label }}</span>
                         </div>
-                        <div>借用人：{{ ev.applicant_name }}</div>
-                        <div style="color: #64748b;">用途：{{ ev.purpose }}</div>
+                        <div>{% if ev.is_course %}授課教師{% else %}借用人{% endif %}：{{ ev.applicant_name }}</div>
+                        <div style="color: #64748b;">{% if ev.is_course %}課程{% else %}用途{% endif %}：{{ ev.purpose }}</div>
                         {% if ev.booked_items %}
                         <div style="color: #475569; margin-top: 3px;">
                             物品：{% for it in ev.booked_items %}{{ it.name }}×{{ it.quantity }}{% if not loop.last %}、{% endif %}{% endfor %}

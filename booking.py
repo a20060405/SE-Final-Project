@@ -300,7 +300,49 @@ def bookings_page(
                 for b in week_bookings:
                     b["booked_items"] = b_items_map.get(b["id"], [])
                     b["status_label"] = STATUS_LABELS.get(b["status"], b["status"])
+                    b["is_course"] = False
                     calendar_events[b["booking_date"].isoformat()].append(b)
+
+                # 一併查詢模組三已排課時段顯示於週日曆上
+                cur.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM information_schema.tables
+                        WHERE table_schema = 'public' AND table_name = 'courses'
+                    ) AS has_courses
+                    """
+                )
+                if cur.fetchone()["has_courses"]:
+                    cur.execute(
+                        """
+                        SELECT c.course_code, c.course_name, c.day_of_week, c.start_period, c.end_period,
+                               u.full_name AS teacher_name
+                        FROM courses c
+                        JOIN users u ON u.id = c.teacher_id
+                        WHERE c.status != 'rejected'
+                          AND (
+                              c.assigned_room = %s
+                              OR (c.assigned_room = '' AND c.preferred_room = %s)
+                          )
+                        """,
+                        (selected_space["code"], selected_space["code"]),
+                    )
+                    for c in cur.fetchall():
+                        c_start = PERIOD_TIMES.get(c["start_period"], (time(8, 0), time(9, 0)))[0]
+                        c_end = PERIOD_TIMES.get(c["end_period"], (time(8, 0), time(9, 0)))[1]
+                        for d in week_info["days"]:
+                            if d.isoweekday() == c["day_of_week"]:
+                                calendar_events[d.isoformat()].append({
+                                    "is_course": True,
+                                    "start_time": c_start,
+                                    "end_time": c_end,
+                                    "status": "course",
+                                    "status_label": "已排課",
+                                    "applicant_name": c["teacher_name"],
+                                    "purpose": f"{c['course_code']} {c['course_name']}",
+                                    "booked_items": [],
+                                })
+                                calendar_events[d.isoformat()].sort(key=lambda x: x["start_time"])
 
             cur.execute(
                 """
