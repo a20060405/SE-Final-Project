@@ -539,28 +539,49 @@ def dashboard(request: Request):
                 border-color: #9ec9bf;
                 box-shadow: 0 16px 34px rgba(47, 111, 98, 0.12);
             }}
-            .module-banner {{
-                height: 126px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                overflow: hidden;
-                border-bottom: 1px solid #eef2f1;
-            }}
-            .module-banner svg {{
+            .module-card-top {{
+                height: 4px;
                 width: 100%;
-                height: 100%;
-                transition: transform 0.35s ease;
-            }}
-            .module-card:hover .module-banner svg {{
-                transform: scale(1.05);
             }}
             .module-body {{
-                padding: 22px 24px 24px;
+                padding: 26px 26px 26px;
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
                 flex: 1;
+            }}
+            .module-head {{
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 14px;
+            }}
+            .module-icon {{
+                width: 44px;
+                height: 44px;
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 20px;
+                transition: transform 0.25s ease;
+            }}
+            .module-card:hover .module-icon {{
+                transform: scale(1.1) rotate(-3deg);
+            }}
+            .feature-pills {{
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin: 0 0 22px;
+            }}
+            .feature-pill {{
+                background: #f4f6f5;
+                color: #475569;
+                border: 1px solid #e2e8e5;
+                font-size: 12px;
+                padding: 3px 10px;
+                border-radius: 999px;
             }}
             .module-tag {{
                 display: inline-block;
@@ -668,22 +689,22 @@ def dashboard(request: Request):
 
             <div class="module-grid">
                 <div class="module-card">
-                    <div class="module-banner" style="background: linear-gradient(135deg, #eef6ff 0%, #e0edff 100%);">
-                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.5"/>
-                            <rect x="54" y="34" width="86" height="62" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
-                            <circle cx="97" cy="60" r="12" fill="#2563eb"/>
-                            <circle cx="97" cy="60" r="5" fill="#ffffff"/>
-                            <rect x="158" y="38" width="140" height="12" rx="6" fill="#1e3a8a" opacity="0.8"/>
-                            <rect x="158" y="60" width="110" height="9" rx="4.5" fill="#64748b" opacity="0.45"/>
-                            <rect x="158" y="78" width="76" height="14" rx="7" fill="#dbeafe"/>
-                        </svg>
-                    </div>
+                    <div class="module-card-top" style="background: linear-gradient(90deg, #3b82f6, #60a5fa);"></div>
                     <div class="module-body">
                         <div>
-                            <span class="module-tag">模組一</span>
-                            <h2 style="margin:0; font-size:19px;">管院空間查詢</h2>
+                            <div class="module-head">
+                                <span class="module-tag" style="margin:0; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">模組一</span>
+                                <div class="module-icon" style="background:#eff6ff; color:#2563eb;">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                </div>
+                            </div>
+                            <h2 style="margin:0; font-size:20px;">管院空間查詢</h2>
                             <p class="module-desc">瀏覽各樓層教室資訊、容納人數、設備說明、平面圖位置標示與 360° 全景檢視。</p>
+                            <div class="feature-pills">
+                                <span class="feature-pill">樓層平面圖</span>
+                                <span class="feature-pill">360° 全景</span>
+                                <span class="feature-pill">免登入查詢</span>
+                            </div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <a href="/spaces" class="btn btn-arrow">進入空間查詢</a>
@@ -693,22 +714,22 @@ def dashboard(request: Request):
                 </div>
 
                 <div class="module-card">
-                    <div class="module-banner" style="background: linear-gradient(135deg, #edf6f4 0%, #dcf0eb 100%);">
-                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#b6dfd5" stroke-width="1.5"/>
-                            <rect x="54" y="34" width="44" height="62" rx="6" fill="#edf6f4" stroke="#9ec9bf"/>
-                            <rect x="106" y="34" width="44" height="62" rx="6" fill="#2f6f62"/>
-                            <rect x="158" y="34" width="44" height="62" rx="6" fill="#edf6f4" stroke="#9ec9bf"/>
-                            <rect x="214" y="38" width="90" height="12" rx="6" fill="#2f6f62"/>
-                            <rect x="214" y="60" width="72" height="9" rx="4.5" fill="#64748b" opacity="0.45"/>
-                            <rect x="214" y="78" width="58" height="14" rx="7" fill="#dcfce7"/>
-                        </svg>
-                    </div>
+                    <div class="module-card-top" style="background: linear-gradient(90deg, #2f6f62, #4fa08f);"></div>
                     <div class="module-body">
                         <div>
-                            <span class="module-tag">模組二</span>
-                            <h2 style="margin:0; font-size:19px;">空間／物品預約借用</h2>
+                            <div class="module-head">
+                                <span class="module-tag" style="margin:0;">模組二</span>
+                                <div class="module-icon" style="background:#edf6f4; color:#2f6f62;">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                </div>
+                            </div>
+                            <h2 style="margin:0; font-size:20px;">空間／物品預約借用</h2>
                             <p class="module-desc">向量平面圖直覺選教室、每週日曆檢視空檔、多項器材同時借用與即時衝突檢查。</p>
+                            <div class="feature-pills">
+                                <span class="feature-pill">向量選教室</span>
+                                <span class="feature-pill">多項器材借用</span>
+                                <span class="feature-pill">排課衝突檢查</span>
+                            </div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <a href="/bookings" class="btn btn-arrow">進入預約借用</a>
@@ -718,21 +739,22 @@ def dashboard(request: Request):
                 </div>
 
                 <div class="module-card">
-                    <div class="module-banner" style="background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);">
-                        <svg viewBox="0 0 360 130" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="36" y="20" width="288" height="90" rx="12" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.5"/>
-                            <rect x="54" y="34" width="74" height="26" rx="6" fill="#e0e7ff"/>
-                            <rect x="138" y="34" width="74" height="26" rx="6" fill="#fef3c7"/>
-                            <rect x="222" y="34" width="84" height="26" rx="6" fill="#e0e7ff"/>
-                            <rect x="54" y="68" width="110" height="26" rx="6" fill="#6366f1"/>
-                            <rect x="174" y="68" width="132" height="26" rx="6" fill="#f3f4f6" stroke="#cbd5e1" stroke-dasharray="4 3"/>
-                        </svg>
-                    </div>
+                    <div class="module-card-top" style="background: linear-gradient(90deg, #6366f1, #818cf8);"></div>
                     <div class="module-body">
                         <div>
-                            <span class="module-tag">模組三</span>
-                            <h2 style="margin:0; font-size:19px;">志願排課系統</h2>
+                            <div class="module-head">
+                                <span class="module-tag" style="margin:0; background:#f5f3ff; color:#4f46e5; border-color:#ddd6fe;">模組三</span>
+                                <div class="module-icon" style="background:#f5f3ff; color:#6366f1;">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                                </div>
+                            </div>
+                            <h2 style="margin:0; font-size:20px;">志願排課系統</h2>
                             <p class="module-desc">檢視全院週日曆課表、教師課程時段登記與調整，以及管理員排課衝突偵測與拖曳排課。</p>
+                            <div class="feature-pills">
+                                <span class="feature-pill">週日曆課表</span>
+                                <span class="feature-pill">拖曳調整</span>
+                                <span class="feature-pill">自動衝突警示</span>
+                            </div>
                         </div>
                         <div>
                             <a href="/schedule" class="btn btn-arrow">進入志願排課</a>
